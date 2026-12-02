@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/phase2_store_api.dart';
 import '../../utils/url_helper.dart';
+import 'shared/marketplace_orders.dart';
 import 'shared/store_shared_widgets.dart';
 import 'store_models.dart';
 import 'store_theme.dart';
@@ -17,97 +18,9 @@ class StoreOrderTrackingListPage extends StatefulWidget {
 }
 
 class _StoreOrderTrackingListState extends State<StoreOrderTrackingListPage> {
+  // Buyer orders use the redesigned My Orders screen (Figma "My orders").
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      StoreMockState.instance.refreshBuyerOrders();
-      StoreMockState.instance.refreshBuyerBookings();
-    });
-  }
-
-  Future<void> _retry() async {
-    await Future.wait([
-      StoreMockState.instance.refreshBuyerOrders(),
-      StoreMockState.instance.refreshBuyerBookings(),
-    ]);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Theme(
-      data: BStoreTheme.data(context),
-      child: Scaffold(
-        backgroundColor: BStoreColors.background,
-        body: SafeArea(
-          bottom: false,
-          child: ListView(
-            physics: const BouncingScrollPhysics(),
-            padding: EdgeInsets.fromLTRB(
-              14,
-              8,
-              14,
-              MediaQuery.of(context).padding.bottom + 24,
-            ),
-            children: [
-              const _StorePageHeader(title: 'Tracking Order'),
-              const SizedBox(height: 12),
-              AnimatedBuilder(
-                animation: StoreMockState.instance,
-                builder: (context, _) {
-                  final visibleOrders = [
-                    ...StoreMockState.instance.buyerOrders
-                        .map(TrackingOrder.fromApiOrder),
-                    ...StoreMockState.instance.buyerBookings
-                        .map(TrackingOrder.fromApiBooking),
-                  ];
-                  final loading = StoreMockState.instance.ordersLoading ||
-                      StoreMockState.instance.bookingsLoading;
-                  final error = !loading && visibleOrders.isEmpty
-                      ? StoreMockState.instance.lastError
-                      : null;
-                  return Column(
-                    children: [
-                      if (loading) const LinearProgressIndicator(),
-                      for (final order in visibleOrders) ...[
-                        TrackingOrderCard(order: order),
-                        const SizedBox(height: 10),
-                      ],
-                      if (visibleOrders.isEmpty && !loading)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 24),
-                          child: error == null
-                              ? const StoreEmptyState(
-                                  icon: LucideIcons.packageSearch,
-                                  title: 'No orders yet',
-                                  body:
-                                      'Your product orders and service bookings will appear here.',
-                                )
-                              : StoreEmptyState(
-                                  icon: LucideIcons.cloudOff,
-                                  title: "Couldn't load orders",
-                                  body: '$error',
-                                ),
-                        ),
-                      if (error != null && !loading)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: OutlinedButton.icon(
-                            onPressed: _retry,
-                            icon: const Icon(LucideIcons.refreshCw, size: 16),
-                            label: const Text('Retry'),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const MkMyOrdersPage();
 }
 
 class StoreOrderTrackingDetailPage extends StatefulWidget {
@@ -395,6 +308,14 @@ class TrackingOrder {
   final double amount;
   final String address;
 
+  /// The API payload this was built from (dates, seller, slot, payment),
+  /// empty for orders made locally.
+  final Map<String, dynamic> raw;
+
+  DateTime? get placedAt =>
+      DateTime.tryParse('${raw['created_at'] ?? raw['createdAt'] ?? ''}')
+          ?.toLocal();
+
   const TrackingOrder({
     required this.id,
     required this.title,
@@ -408,6 +329,7 @@ class TrackingOrder {
     this.lines = const [],
     this.amount = 0,
     this.address = '',
+    this.raw = const {},
   });
 
   static int stepForOrderStatus(String s) => _stepForOrderStatus(s);
@@ -519,6 +441,7 @@ class TrackingOrder {
       lines: lines,
       amount: StoreMockState.amountOf(m),
       address: _addressOf(m),
+      raw: m,
     );
   }
 
@@ -633,6 +556,7 @@ class TrackingOrder {
       ],
       amount: StoreMockState.amountOf(m),
       address: _addressOf(m),
+      raw: m,
     );
   }
 

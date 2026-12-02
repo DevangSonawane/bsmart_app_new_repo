@@ -322,7 +322,11 @@ class MkSectionHeader extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text(
                   'See All',
-                  style: _title().copyWith(color: const Color(0xFFFA3F5E)),
+                  style: GoogleFonts.roboto(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFFFA3F5E),
+                  ),
                 ),
               ),
             ),
@@ -958,5 +962,134 @@ class MkCreatorListPage extends StatelessWidget {
               itemBuilder: (context, i) => MkCreatorCard(creator: creators[i]),
             ),
     );
+  }
+}
+
+// ─────────────────────────── PEOPLE hero banner ───────────────────────────
+
+/// "Find your people" banner under the search bar (Figma "People"). The three
+/// photo cards show the top creators' avatars; empty slots keep the pastel
+/// placeholder from the design.
+class MkPeopleHeroBanner extends StatelessWidget {
+  final List<MkCreator> creators;
+  const MkPeopleHeroBanner({super.key, required this.creators});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(int i, double w, double h, Color pastel) {
+      final c = i < creators.length ? creators[i] : null;
+      return Container(
+        width: w,
+        height: h,
+        padding: const EdgeInsets.all(4),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x40000000), blurRadius: 10, offset: Offset(0, 4)),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: ColoredBox(
+            color: pastel,
+            child: c == null || c.avatarUrl.isEmpty
+                ? const SizedBox.expand()
+                : StoreItemImage(
+                    imageUrl: c.avatarUrl,
+                    icon: LucideIcons.user,
+                    fit: BoxFit.cover,
+                    debugLabel: 'mk-people-hero',
+                  ),
+          ),
+        ),
+      );
+    }
+
+    Widget tilted(double cx, double cy, double angle, Widget child) =>
+        Positioned(
+          left: cx - 31.5,
+          top: cy - 42,
+          child: Transform.rotate(angle: angle, child: child),
+        );
+
+    return LayoutBuilder(builder: (context, c) {
+      // The art block (193x148 at 402pt) scales with the screen; the copy
+      // takes whatever width is left beside it.
+      final k = (c.maxWidth / 402).clamp(0.8, 1.2);
+      final artW = 193 * k;
+      return SizedBox(
+        height: 197,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 16,
+              top: 40,
+              width: c.maxWidth - 16 - 17 - artW - 8,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Find your people',
+                    style: GoogleFonts.sourceSans3(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                      color: MkColors.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Shop from creators and book specialists on Bsmart',
+                    style: GoogleFonts.roboto(
+                      fontSize: 14,
+                      color: const Color(0xFF272B36),
+                      height: 1.43,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            // Art block: 193x148 at the frame's (192, 266).
+            Positioned(
+              right: 17,
+              top: 20,
+              width: artW,
+              height: 148 * k,
+              child: FittedBox(
+                child: SizedBox(
+                  width: 193,
+                  height: 148,
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 26,
+                        top: 0,
+                        width: 148,
+                        height: 148,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.19),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                      // Cards are 63x84, centred on their Figma bounds and tilted
+                      // ±10.5°; painted left, middle, right (right on top).
+                      tilted(38, 80.5, -0.184,
+                          card(1, 63, 84, const Color(0xFFEFD6F5))),
+                      tilted(96.5, 73, 0,
+                          card(0, 63, 84, const Color(0xFFD6F3F5))),
+                      tilted(154.5, 80.5, 0.185,
+                          card(2, 63, 84, const Color(0xFFF5F5D6))),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    });
   }
 }

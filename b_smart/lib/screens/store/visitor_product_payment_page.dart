@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/api_exceptions.dart';
 import '../../services/razorpay_checkout_service.dart';
 import '../../services/wallet_service.dart';
+import 'shared/marketplace_detail_widgets.dart';
+import 'shared/marketplace_figma_home.dart';
+import 'shared/marketplace_orders.dart';
+import 'shared/store_money.dart';
 import 'shared/store_shared_widgets.dart';
 import 'store_address_book.dart';
 import 'store_models.dart';
@@ -1095,382 +1099,165 @@ class VisitorProductPurchaseSuccessPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: BStoreTheme.data(context),
-      child: Scaffold(
-        backgroundColor: BStoreColors.background,
-        body: SafeArea(
-          child: ListView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 22),
+    final tracking = TrackingOrder.fromStoreOrder(order);
+    final count = order.lines.length;
+    Widget line(String title, int qty, double price) => Container(
+          margin: const EdgeInsets.only(bottom: 16),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: MkDetail.pageBg,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Row(
             children: [
-              const _SuccessHeader(),
-              const SizedBox(height: 16),
-              _SuccessHero(order: order, amount: amount),
-              const SizedBox(height: 16),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                decoration: storeSoftCardDecoration(radius: 16),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'RECEIPT',
-                      style: TextStyle(
-                        color: BStoreColors.textSoft,
-                        fontSize: 11,
-                        letterSpacing: 0.8,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    _SuccessRow(label: 'Amount paid', value: amount),
-                    const SizedBox(height: 10),
-                    _SuccessRow(
-                        label: 'Payment method', value: paymentMethodLabel),
-                    const SizedBox(height: 10),
-                    _SuccessRow(
-                      label: _hasService(order) ? 'Fulfillment' : 'Delivery',
-                      value: _hasService(order) ? 'Scheduled' : 'Processing',
-                    ),
-                    const Divider(height: 20, color: BStoreColors.border),
-                    Text(
-                      _hasService(order)
-                          ? 'We will notify you when the provider accepts the service request.'
-                          : 'We will notify you when the seller starts delivery.',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: BStoreColors.textSecondary,
-                        fontSize: 12.5,
-                        height: 1.4,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    Text(title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.roboto(
+                            fontSize: 14, color: MkColors.ink)),
+                    const SizedBox(height: 6),
+                    Text('Qty: $qty',
+                        style: GoogleFonts.roboto(
+                            fontSize: 12, color: MkColors.ink)),
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 52,
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    StoreMockState.instance.refreshBuyerOrders();
-                    Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => StoreOrderTrackingDetailPage(
-                          order: TrackingOrder.fromStoreOrder(order),
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(LucideIcons.truck, size: 19),
-                  label: const Text(
-                    'Track Order',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
-                  ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: BStoreColors.primary,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 50,
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => Navigator.of(context).popUntil(
-                    (route) => route.isFirst,
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: BStoreColors.textPrimary,
-                    side: const BorderSide(color: BStoreColors.borderSoft),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text(
-                    'Continue shopping',
-                    style:
-                        TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900),
-                  ),
-                ),
-              ),
+              Text(formatStoreMoney(price * qty),
+                  style: GoogleFonts.roboto(
+                      fontSize: 16, fontWeight: FontWeight.w500)),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  bool _hasService(StoreMockOrder order) {
-    return order.lines
-        .any((line) => line.item.type == StoreMockItemType.service);
-  }
-}
-
-class _SuccessHeader extends StatelessWidget {
-  const _SuccessHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: BStoreColors.borderSoft),
-          ),
-          child: IconButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.close_rounded, size: 22),
-            color: BStoreColors.textPrimary,
-            padding: EdgeInsets.zero,
-          ),
-        ),
-        const Spacer(),
-      ],
-    );
-  }
-}
-
-class _SuccessHero extends StatelessWidget {
-  final StoreMockOrder order;
-  final String amount;
-
-  const _SuccessHero({required this.order, required this.amount});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF0B4F52), Color(0xFF0B1030)],
-          stops: [0.0, 1.0],
-        ),
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF078D92).withValues(alpha: 0.35),
-            blurRadius: 30,
-            offset: const Offset(0, 14),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
+        );
+    return Scaffold(
+      backgroundColor: MkDetail.pageBg,
+      body: ListView(
+        padding: EdgeInsets.fromLTRB(
+            16,
+            MediaQuery.of(context).padding.top + 32,
+            16,
+            MediaQuery.of(context).padding.bottom + 24),
         children: [
-          Positioned(
-            left: -52,
-            top: -60,
+          Center(
             child: Container(
-              width: 160,
-              height: 160,
+              width: 70,
+              height: 70,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    const Color(0xFF34D399).withValues(alpha: 0.4),
-                    const Color(0xFF34D399).withValues(alpha: 0.0),
-                  ],
-                ),
+                border: Border.all(color: MkColors.brand, width: 2),
               ),
+              child: const Icon(LucideIcons.check,
+                  size: 36, color: MkColors.brand),
             ),
           ),
-          Positioned(
-            right: -40,
-            bottom: -56,
-            child: Container(
-              width: 130,
-              height: 130,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  width: 1.5,
-                ),
-              ),
-            ),
+          const SizedBox(height: 16),
+          Text('Order Placed Successfully!',
+              textAlign: TextAlign.center,
+              style: GoogleFonts.manrope(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w600,
+                  color: MkColors.ink)),
+          const SizedBox(height: 8),
+          Text(
+            'Your payment ($paymentMethodLabel) has been verified and your order is now confirmed.',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.roboto(
+                fontSize: 16, color: MkDetail.text2, height: 1.45),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(18, 24, 18, 22),
+          const SizedBox(height: 24),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x33000000),
+                    blurRadius: 10,
+                    offset: Offset(0, 4)),
+              ],
+            ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: 0.5, end: 1.0),
-                  duration: const Duration(milliseconds: 550),
-                  curve: Curves.elasticOut,
-                  builder: (context, scale, child) => Transform.scale(
-                    scale: scale,
-                    child: child,
+                Text('Items Purchased',
+                    style: GoogleFonts.sourceSans3(
+                        fontSize: 20, fontWeight: FontWeight.w600)),
+                Text('$count item${count == 1 ? '' : 's'} purchased',
+                    style: GoogleFonts.roboto(fontSize: 12)),
+                const Divider(height: 24, color: MkDetail.line),
+                Row(children: [
+                  const Icon(LucideIcons.shoppingBag, size: 22),
+                  const SizedBox(width: 6),
+                  Text('Purchased Products ($count)',
+                      style: GoogleFonts.sourceSans3(
+                          fontSize: 16, fontWeight: FontWeight.w600)),
+                ]),
+                const SizedBox(height: 16),
+                for (final l in order.lines)
+                  line(l.item.title, l.quantity, l.item.price),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: MkDetail.pageBg,
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Stack(
-                    alignment: Alignment.center,
+                  child: Row(
                     children: [
-                      Container(
-                        width: 88,
-                        height: 88,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color:
-                                const Color(0xFF34D399).withValues(alpha: 0.3),
-                            width: 1.5,
-                          ),
-                        ),
+                      Expanded(
+                        child: Text('Total Paid',
+                            style: GoogleFonts.roboto(
+                                fontSize: 16, fontWeight: FontWeight.w500)),
                       ),
-                      Container(
-                        width: 66,
-                        height: 66,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Color(0xFF34D399), Color(0xFF078D92)],
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: const Color(0xFF34D399)
-                                  .withValues(alpha: 0.5),
-                              blurRadius: 24,
-                              offset: const Offset(0, 8),
-                            ),
-                          ],
-                        ),
-                        child: const Icon(
-                          Icons.check_rounded,
-                          color: Colors.white,
-                          size: 36,
-                        ),
-                      ),
+                      Text(amount,
+                          style: GoogleFonts.roboto(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w600,
+                              color: MkColors.brand)),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                const Center(
-                  child: Text(
-                    'Order confirmed',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.w900,
-                    ),
+                TextButton(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                        builder: (_) => MkOrderDetailsPage(order: tracking)),
                   ),
-                ),
-                const SizedBox(height: 6),
-                Center(
-                  child: Text(
-                    amount,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: Color(0xFF5EEAD4),
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                GestureDetector(
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: order.id));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Order ID copied to clipboard'),
-                        behavior: SnackBarBehavior.floating,
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            'ID ${order.id.toUpperCase()}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.85),
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Icon(
-                          LucideIcons.copy,
-                          color: Colors.white.withValues(alpha: 0.7),
-                          size: 13,
-                        ),
-                      ],
-                    ),
+                  style: TextButton.styleFrom(foregroundColor: MkColors.brand),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text('View Order details',
+                          style: GoogleFonts.roboto(
+                              fontSize: 16, fontWeight: FontWeight.w500)),
+                      const SizedBox(width: 6),
+                      const Icon(LucideIcons.chevronRight, size: 20),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SuccessRow extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _SuccessRow({
-    required this.label,
-    required this.value,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: BStoreColors.textMuted,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+          const SizedBox(height: 24),
+          MkPrimaryButton(
+            label: 'Track order',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                  builder: (_) => MkTrackOrderPage(order: tracking)),
             ),
           ),
-        ),
-        Text(
-          value,
-          style: const TextStyle(
-            color: BStoreColors.textPrimary,
-            fontSize: 13,
-            fontWeight: FontWeight.w900,
+          const SizedBox(height: 16),
+          MkPrimaryButton(
+            label: 'Continue browsing',
+            outlined: true,
+            onTap: () =>
+                Navigator.of(context).popUntil((route) => route.isFirst),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

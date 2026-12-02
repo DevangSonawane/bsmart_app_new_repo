@@ -1220,7 +1220,12 @@ class _StoreScreenState extends State<StoreScreen> {
       data: BStoreTheme.data(context),
       child: Scaffold(
         extendBody: true,
-        backgroundColor: BStoreColors.backgroundAlt,
+        // The redesigned marketplace (Figma) sits on pure white; the cart
+        // draws its own grey page.
+        backgroundColor:
+            isHomeMarketplace || selectedItem.section == _StoreNavSection.cart
+                ? Colors.white
+                : BStoreColors.backgroundAlt,
         body: SafeArea(
           top: false,
           bottom: false,

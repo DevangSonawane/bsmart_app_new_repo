@@ -170,7 +170,15 @@ class MkTabTheme {
   static const pink = MkTabTheme(MkColors.heroPink, MkColors.brand);
   static const blue = MkTabTheme(Color(0xFFB3C8FD), Color(0xFF5075FE));
 
-  static MkTabTheme of(MkHomeTab tab) => tab == MkHomeTab.people ? blue : pink;
+  static const yellow = MkTabTheme(Color(0xFFFAF2C6), Color(0xFFE5DD02));
+  static const green = MkTabTheme(Color(0xFFC7FBCF), Color(0xFF28E502));
+
+  static MkTabTheme of(MkHomeTab tab) => switch (tab) {
+        MkHomeTab.all => pink,
+        MkHomeTab.products => yellow,
+        MkHomeTab.services => green,
+        MkHomeTab.people => blue,
+      };
 }
 
 class MkFolderTabs extends StatelessWidget {
@@ -284,10 +292,14 @@ class MkSearchField extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
 
+  /// When set, the field is a button that opens the Search screen.
+  final VoidCallback? onTap;
+
   const MkSearchField({
     super.key,
     required this.controller,
     required this.onChanged,
+    this.onTap,
   });
 
   @override
@@ -310,6 +322,8 @@ class MkSearchField extends StatelessWidget {
             child: TextField(
               controller: controller,
               onChanged: onChanged,
+              readOnly: onTap != null,
+              onTap: onTap,
               textInputAction: TextInputAction.search,
               style: style,
               // Override the app-wide input theme (filled + outlined).
@@ -390,6 +404,10 @@ class MkHero extends StatelessWidget {
   /// Frame 7 (PEOPLE) drops the illustration and runs the copy full width.
   final bool textOnly;
 
+  /// Replaces the default banner under the search bar (PRODUCTS, SERVICES
+  /// and PEOPLE frames each have their own).
+  final Widget? banner;
+
   const MkHero({
     super.key,
     required this.search,
@@ -397,6 +415,7 @@ class MkHero extends StatelessWidget {
     this.showBanner = true,
     this.theme = MkTabTheme.pink,
     this.textOnly = false,
+    this.banner,
   });
 
   @override
@@ -413,7 +432,8 @@ class MkHero extends StatelessWidget {
             child: search,
           ),
           if (!showBanner) const SizedBox(height: 16),
-          if (showBanner && textOnly)
+          if (showBanner && banner != null) banner!,
+          if (showBanner && banner == null && textOnly)
             Padding(
               padding: const EdgeInsets.fromLTRB(34, 22, 32, 52),
               child: Column(
@@ -442,52 +462,57 @@ class MkHero extends StatelessWidget {
                 ],
               ),
             ),
-          if (showBanner && !textOnly)
-            SizedBox(
-              height: 197,
-              child: Stack(
-                children: [
-                  Positioned(
-                    right: 22,
-                    bottom: 0,
-                    width: 179,
-                    height: 185,
-                    child: Image.asset('$_asset/hero_creator.webp',
-                        fit: BoxFit.contain),
-                  ),
-                  Positioned(
-                    left: 16,
-                    top: 31,
-                    width: 224,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Discover products & services from creators',
-                          style: GoogleFonts.sourceSans3(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w600,
-                            color: MkColors.ink,
-                            height: 1.28,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Explore unique finds, exciting services & creator favourites.',
-                          style: GoogleFonts.roboto(
-                            fontSize: 14,
-                            color: MkColors.body,
-                            height: 1.57,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        MkPillButton(label: 'Explore', onTap: onExplore),
-                      ],
+          if (showBanner && banner == null && !textOnly)
+            // Scales with the screen width so the copy never runs into the
+            // illustration on phones narrower than the 402pt design.
+            LayoutBuilder(builder: (context, c) {
+              final k = (c.maxWidth / 402).clamp(0.8, 1.2);
+              return SizedBox(
+                height: 197,
+                child: Stack(
+                  children: [
+                    Positioned(
+                      right: 22 * k,
+                      bottom: 0,
+                      width: 179 * k,
+                      height: 185 * k,
+                      child: Image.asset('$_asset/hero_creator.webp',
+                          fit: BoxFit.contain),
                     ),
-                  ),
-                ],
-              ),
-            ),
+                    Positioned(
+                      left: 16,
+                      top: 31,
+                      width: c.maxWidth - 16 - (179 + 4) * k,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Discover products & services from creators',
+                            style: GoogleFonts.sourceSans3(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w600,
+                              color: MkColors.ink,
+                              height: 1.28,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Explore unique finds, exciting services & creator favourites.',
+                            style: GoogleFonts.roboto(
+                              fontSize: 14,
+                              color: MkColors.body,
+                              height: 1.57,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          MkPillButton(label: 'Explore', onTap: onExplore),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
         ],
       ),
     );
@@ -655,6 +680,8 @@ class _CategoryChip extends StatelessWidget {
                     ),
                     child: Text(
                       category.label,
+                      maxLines: 1,
+                      softWrap: false,
                       style: GoogleFonts.roboto(
                         fontSize: 12,
                         color: selected ? Colors.white : MkColors.ink,
@@ -1374,7 +1401,8 @@ const mkPopularServices = <MkServicePromo>[
 
 class MkPopularServices extends StatelessWidget {
   final ValueChanged<MkServicePromo> onTap;
-  const MkPopularServices({super.key, required this.onTap});
+  final VoidCallback? onSeeAll;
+  const MkPopularServices({super.key, required this.onTap, this.onSeeAll});
 
   @override
   Widget build(BuildContext context) {
@@ -1383,7 +1411,27 @@ class MkPopularServices extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text('Popular Services', style: _sectionTitle()),
+          child: Row(
+            children: [
+              Expanded(child: Text('Popular Services', style: _sectionTitle())),
+              if (onSeeAll != null)
+                GestureDetector(
+                  onTap: onSeeAll,
+                  behavior: HitTestBehavior.opaque,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Text(
+                      'See All',
+                      style: GoogleFonts.roboto(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFFA3F5E),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
         const SizedBox(height: 16),
         SizedBox(
@@ -1676,7 +1724,8 @@ class MkMeetCreators extends StatelessWidget {
             Positioned(
               left: 16,
               top: 24,
-              width: 214,
+              width: (MediaQuery.of(context).size.width - 32 - 16 - 168)
+                  .clamp(140.0, 214.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -2399,6 +2448,519 @@ class _CartButton extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ─────────────────────────── Staggered listing (Home redesign) ───────────────────────────
+
+/// Promo tile shown between listings in the staggered grid. The Figma frame
+/// reuses one placeholder copy on all three photos, so each photo gets copy
+/// that matches it.
+class MkPromoTile {
+  final String image;
+  final String title;
+  final String subtitle;
+  final String body;
+  final String query;
+  const MkPromoTile(
+      this.image, this.title, this.subtitle, this.body, this.query);
+}
+
+const mkPromoTiles = <MkPromoTile>[
+  MkPromoTile('promo_fashion', 'SHARP LOOKS', 'Shirts, Tees & Footwear',
+      'Customized your design up to 30% off', 'Fashion'),
+  MkPromoTile('promo_beauty', 'GLOW UP', 'Skin & Salon at Home',
+      'Book beauty services up to 30% off', 'Beauty'),
+  MkPromoTile('promo_repair', 'FIX IT FAST', 'Repairs & Installations',
+      'Verified technicians up to 30% off', 'Repair'),
+];
+
+/// Two staggered columns: the left starts with a listing, the right with a
+/// promo, and each column alternates while promos last (Figma "Home").
+class MkStaggeredGrid extends StatelessWidget {
+  final List<StoreMockCatalogItem> items;
+  final ValueChanged<MkPromoTile> onPromoTap;
+  final List<MkPromoTile> promos;
+
+  const MkStaggeredGrid({
+    super.key,
+    required this.items,
+    required this.onPromoTap,
+    this.promos = mkPromoTiles,
+  });
+
+  static const _gap = 16.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final left = <Widget>[];
+    final right = <Widget>[];
+    var promo = 0;
+    Widget promoTile() {
+      final p = promos[promo++];
+      return _PromoTileView(promo: p, onTap: () => onPromoTap(p));
+    }
+
+    // Right column opens with a promo.
+    if (promos.isNotEmpty && items.isNotEmpty) right.add(promoTile());
+    for (var i = 0; i < items.length; i++) {
+      final col = i.isEven ? left : right;
+      col.add(MkCompactProductCard(item: items[i]));
+      // Follow each listing with a promo in the same column until they run
+      // out: left = P0, promo, P2…; right = promo, P1, promo, P3…
+      if (promo < promos.length) col.add(promoTile());
+    }
+
+    Widget column(List<Widget> children) => Column(
+          children: [
+            for (var i = 0; i < children.length; i++) ...[
+              if (i > 0) const SizedBox(height: _gap),
+              children[i],
+            ],
+          ],
+        );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(child: column(left)),
+          const SizedBox(width: _gap),
+          Expanded(child: column(right)),
+        ],
+      ),
+    );
+  }
+}
+
+class _PromoTileView extends StatelessWidget {
+  final MkPromoTile promo;
+  final VoidCallback onTap;
+  const _PromoTileView({required this.promo, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final white = GoogleFonts.sourceSans3(color: Colors.white, height: 1.25);
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        height: 294,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset('$_asset/${promo.image}.webp', fit: BoxFit.cover),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0xB3000000),
+                      Color(0x73000000),
+                      Color(0x00000000)
+                    ],
+                    stops: [0, 0.29, 1],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 16,
+                right: 16,
+                top: 16,
+                child: Column(
+                  children: [
+                    Text(promo.title,
+                        textAlign: TextAlign.center,
+                        style: white.copyWith(
+                            fontSize: 16, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    Text(promo.subtitle,
+                        textAlign: TextAlign.center,
+                        style: white.copyWith(
+                            fontSize: 14, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 4),
+                    Text(promo.body,
+                        textAlign: TextAlign.center,
+                        style: white.copyWith(fontSize: 12)),
+                  ],
+                ),
+              ),
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 16,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                    child: Container(
+                      height: 36,
+                      padding: const EdgeInsets.symmetric(horizontal: 7),
+                      color: Colors.white.withValues(alpha: 0.45),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                'Look Now',
+                                maxLines: 1,
+                                style: GoogleFonts.sourceSans3(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w600,
+                                  color: MkColors.ink,
+                                  height: 1,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Container(
+                            width: 20,
+                            height: 20,
+                            decoration: const BoxDecoration(
+                              color: Colors.black,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(LucideIcons.chevronRight,
+                                size: 15, color: Colors.white),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact listing card from the Home redesign (177x252 in Figma).
+class MkCompactProductCard extends StatelessWidget {
+  final StoreMockCatalogItem item;
+  final String? ownerUserId;
+  const MkCompactProductCard({super.key, required this.item, this.ownerUserId});
+
+  bool get _isService => item.type == StoreMockItemType.service;
+
+  void _openDetail(BuildContext context) {
+    _markViewed(item.id);
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _isService
+          ? VisitorServiceDetailPage(ownerUserId: ownerUserId, item: item)
+          : VisitorProductDetailPage(
+              ownerUserId: ownerUserId,
+              product: VisitorProductDetailData(item: item),
+            ),
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final store = StoreMockState.instance;
+    final stock = _isService ? null : store.stockQuantityFor(item);
+    final inStock = stock == null || stock > 0;
+    final seller = MkProductCard._sellerName(item.raw);
+    final mrp = MkProductCard._mrp(item.raw);
+    final discount = mrp > item.price && item.price > 0
+        ? ((1 - item.price / mrp) * 100).round()
+        : 0;
+    final rating = double.tryParse(item.rating) ?? 0;
+    const grey = Color(0xFF555964);
+    const ink = Color(0xFF272B36);
+    final small = GoogleFonts.roboto(fontSize: 10, color: grey);
+
+    return GestureDetector(
+      onTap: () => _openDetail(context),
+      child: Container(
+        height: 252,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: const [
+            BoxShadow(
+                color: MkColors.shadow, blurRadius: 10, offset: Offset(0, 4)),
+          ],
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 112,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  StoreItemImage(
+                    imageUrl: item.imageUrl,
+                    icon: item.icon,
+                    fit: BoxFit.cover,
+                    debugLabel: 'mk-compact-card',
+                  ),
+                  if (!_isService)
+                    Positioned(
+                      right: 7,
+                      top: 7,
+                      child: WishlistHeartButton(
+                          productId: item.id, size: 28, iconSize: 16),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: seller == null
+                              ? const SizedBox.shrink()
+                              : Text.rich(
+                                  TextSpan(children: [
+                                    const TextSpan(text: 'by '),
+                                    TextSpan(
+                                      text: seller,
+                                      style: const TextStyle(
+                                          decoration: TextDecoration.underline),
+                                    ),
+                                  ]),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: small,
+                                ),
+                        ),
+                        const Icon(Icons.star_rounded,
+                            size: 13, color: Color(0xFFFFAC38)),
+                        const SizedBox(width: 2),
+                        Text(rating.toStringAsFixed(1),
+                            style: small.copyWith(color: ink)),
+                        const SizedBox(width: 2),
+                        Text('(${item.reviews})', style: small),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      item.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.roboto(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: ink,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        if (!_isService)
+                          _Tag(
+                            label: inStock ? 'In stock' : 'Out of stock',
+                            background: inStock
+                                ? const Color(0xFFB5FAC8)
+                                : const Color(0xFFFFD6DC),
+                            foreground: inStock
+                                ? const Color(0xFF034214)
+                                : const Color(0xFF8A0017),
+                          ),
+                        if (!_isService && MkProductCard._isNew(item.raw))
+                          const SizedBox(width: 6),
+                        if (MkProductCard._isNew(item.raw))
+                          const _Tag(
+                            label: 'New',
+                            background: Color(0xFFF4D779),
+                            foreground: Color(0xFF564003),
+                          ),
+                      ],
+                    ),
+                    const Spacer(),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        _isService
+                                            ? 'From ${formatStoreMoney(item.price)}'
+                                            : formatStoreMoney(item.price),
+                                        maxLines: 1,
+                                        style: GoogleFonts.roboto(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: MkColors.ink,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  if (discount > 0) ...[
+                                    const SizedBox(width: 4),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 3, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        borderRadius:
+                                            BorderRadius.circular(4.7),
+                                        border: Border.all(
+                                            color: const Color(0xFF00BD32)
+                                                .withValues(alpha: 0.3)),
+                                      ),
+                                      child: Text(
+                                        '$discount% OFF',
+                                        style: GoogleFonts.roboto(
+                                          fontSize: 8,
+                                          fontWeight: FontWeight.w600,
+                                          color: const Color(0xFF00BD32),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              if (discount > 0)
+                                Text(
+                                  formatStoreMoney(mrp),
+                                  style: GoogleFonts.roboto(
+                                    fontSize: 8,
+                                    color: grey,
+                                    decoration: TextDecoration.lineThrough,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        _isService
+                            ? _PillAction(
+                                label: 'Book',
+                                onTap: () => _openDetail(context),
+                              )
+                            : _CompactCartButton(item: item, enabled: inStock),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PillAction extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  const _PillAction({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 28,
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: enabled ? MkColors.brand : const Color(0xFFE0E0E0),
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: enabled
+              ? const [BoxShadow(color: Color(0x96FA3F5E), blurRadius: 8)]
+              : null,
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.manrope(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+            color: enabled ? Colors.white : const Color(0xFF8A8A8A),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactCartButton extends StatelessWidget {
+  final StoreMockCatalogItem item;
+  final bool enabled;
+  const _CompactCartButton({required this.item, required this.enabled});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: StoreMockState.instance,
+      builder: (context, _) {
+        final store = StoreMockState.instance;
+        final qty = store.quantityFor(item.id);
+        final max = store.maxQuantityFor(item);
+        if (qty == 0) {
+          return _PillAction(
+            label: enabled ? 'Add' : 'Sold out',
+            onTap: enabled && max > 0 ? () => store.addToCart(item) : null,
+          );
+        }
+        Widget step(IconData icon, VoidCallback? onTap) => GestureDetector(
+              onTap: onTap,
+              behavior: HitTestBehavior.opaque,
+              child: SizedBox(
+                width: 22,
+                height: 28,
+                child: Icon(icon,
+                    size: 13,
+                    color: onTap == null ? Colors.white54 : Colors.white),
+              ),
+            );
+        return Container(
+          height: 28,
+          decoration: BoxDecoration(
+            color: MkColors.brand,
+            borderRadius: BorderRadius.circular(999),
+            boxShadow: const [
+              BoxShadow(color: Color(0x96FA3F5E), blurRadius: 8)
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              step(LucideIcons.minus,
+                  () => store.updateQuantity(item.id, qty - 1)),
+              Text('$qty',
+                  style: GoogleFonts.manrope(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.white)),
+              step(
+                LucideIcons.plus,
+                qty >= max
+                    ? null
+                    : () => store.updateQuantity(item.id, qty + 1),
+              ),
+            ],
           ),
         );
       },

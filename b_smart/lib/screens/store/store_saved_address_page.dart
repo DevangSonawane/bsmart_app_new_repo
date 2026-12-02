@@ -1,15 +1,23 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:geocoding/geocoding.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import 'shared/marketplace_creator_page.dart';
+import 'shared/marketplace_detail_widgets.dart';
+import 'shared/marketplace_figma_home.dart';
 import 'shared/store_shared_widgets.dart';
 import 'store_address_book.dart';
-import 'store_theme.dart';
 
-/// Manage mode (default): add/edit/delete/default.
-/// Select mode (`selectMode: true`): picking returns the [ShipAddress] via
-/// `Navigator.pop`, used by product checkout and service booking.
+/// Saved addresses (Figma "Address" / "Select Location").
+///
+/// Manage mode (default): default + other addresses with edit/delete.
+/// Select mode (`selectMode: true`): search, current location and a radio
+/// list; picking returns the [ShipAddress] via `Navigator.pop` (checkout and
+/// service booking).
 class StoreSavedAddressPage extends StatefulWidget {
   final bool selectMode;
 
@@ -20,6 +28,9 @@ class StoreSavedAddressPage extends StatefulWidget {
 }
 
 class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
+  String _query = '';
+  bool _locating = false;
+
   @override
   void initState() {
     super.initState();
@@ -31,7 +42,7 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
     if (result == null || !mounted) return;
     final book = StoreAddressBook.instance;
     try {
-      if (initial == null) {
+      if (initial == null || initial.id.isEmpty) {
         await book.add(result);
       } else {
         await book.update(initial.id, result);
@@ -39,15 +50,17 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(book.lastErrorMessage ?? 'Could not save address.')),
+        SnackBar(
+            content: Text(book.lastErrorMessage ?? 'Could not save address.')),
       );
       return;
     }
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-          content:
-              Text(initial == null ? 'Address added.' : 'Address updated.')),
+          content: Text(initial == null || initial.id.isEmpty
+              ? 'Address added.'
+              : 'Address updated.')),
     );
   }
 
@@ -93,164 +106,252 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
     }
   }
 
+  /// Reads the device location and opens the form pre-filled with it.
+  Future<void> _useCurrentLocation() async {
+    if (_locating) return;
+    setState(() => _locating = true);
+    try {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw Exception('Location permission denied');
+      }
+      final pos = await Geolocator.getCurrentPosition();
+      final places =
+          await placemarkFromCoordinates(pos.latitude, pos.longitude);
+      final p = places.isEmpty ? null : places.first;
+      if (!mounted) return;
+      await _openForm(
+        initial: ShipAddress(
+          id: '',
+          label: 'Home',
+          name: '',
+          phone: '',
+          line1: [p?.street, p?.subLocality]
+              .where((e) => (e ?? '').trim().isNotEmpty)
+              .join(', '),
+          city: p?.locality ?? '',
+          state: p?.administrativeArea ?? '',
+          pincode: p?.postalCode ?? '',
+          isDefault: false,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't get your current location.")),
+      );
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  bool _matches(ShipAddress a) {
+    if (_query.isEmpty) return true;
+    final q = _query.toLowerCase();
+    return [a.label, a.name, a.line1, a.city, a.state, a.pincode]
+        .any((f) => f.toLowerCase().contains(q));
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: BStoreTheme.data(context),
-      child: Scaffold(
-        backgroundColor: BStoreColors.background,
-        body: SafeArea(
-          bottom: false,
-          child: AnimatedBuilder(
-            animation: StoreAddressBook.instance,
-            builder: (context, _) {
-              final book = StoreAddressBook.instance;
-              final addresses = book.addresses;
-              final selectedId = book.selected?.id;
-              final showEmpty = addresses.isEmpty &&
-                  !book.loading &&
-                  book.lastError == null;
-              return Column(
-                children: [
-                  Expanded(
-                    child: ListView(
-                      physics: const BouncingScrollPhysics(),
-                      padding: EdgeInsets.fromLTRB(
-                        BStoreSpacing.screenX,
-                        8,
-                        BStoreSpacing.screenX,
-                        MediaQuery.of(context).padding.bottom + 104,
+    return Scaffold(
+      backgroundColor: MkDetail.pageBg,
+      body: Column(
+        children: [
+          MkTopBar(title: widget.selectMode ? 'Select Location' : 'Address'),
+          Expanded(
+            child: AnimatedBuilder(
+              animation: StoreAddressBook.instance,
+              builder: (context, _) {
+                final book = StoreAddressBook.instance;
+                final all = book.addresses.where(_matches).toList();
+                final selectedId = book.selected?.id;
+                Widget body;
+                if (book.loading && book.addresses.isEmpty) {
+                  body = const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                } else if (book.addresses.isEmpty && book.lastError != null) {
+                  body = Column(
+                    children: [
+                      StoreEmptyState(
+                        icon: LucideIcons.cloudOff,
+                        title: "Couldn't load addresses",
+                        body: book.lastErrorMessage ?? 'Please try again.',
                       ),
-                      children: [
-                        _AddressHeader(
-                            title: widget.selectMode
-                                ? 'Select address'
-                                : 'Select address'),
-                        const SizedBox(height: 14),
-                        const _MapPreview(),
-                        const SizedBox(height: 20),
-                        const Text(
-                          'Saved addresses',
-                          style: TextStyle(
-                            color: BStoreColors.textPrimary,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                          ),
+                      TextButton(
+                          onPressed: book.refresh, child: const Text('Retry')),
+                    ],
+                  );
+                } else if (book.addresses.isEmpty) {
+                  body = const StoreEmptyState(
+                    icon: LucideIcons.mapPin,
+                    title: 'No saved addresses',
+                    body:
+                        'Add a delivery address so you can check out without typing it every time.',
+                  );
+                } else if (widget.selectMode) {
+                  body = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Saved Addresses',
+                          style: GoogleFonts.sourceSans3(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: MkColors.ink)),
+                      const SizedBox(height: 16),
+                      for (final a in all) ...[
+                        _AddressCard(
+                          address: a,
+                          selected: a.id == selectedId,
+                          compactActions: true,
+                          onTap: () {
+                            book.select(a.id);
+                            Navigator.of(context).pop(a);
+                          },
+                          onEdit: () => _openForm(initial: a),
                         ),
-                        const SizedBox(height: 10),
-                        if (book.loading && addresses.isEmpty)
-                          const Padding(
-                            padding: EdgeInsets.symmetric(vertical: 28),
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
-                                color: BStoreColors.primary,
+                        const SizedBox(height: 16),
+                      ],
+                    ],
+                  );
+                } else {
+                  final def = book.addresses.where((a) => a.isDefault).toList();
+                  final defaultAddress =
+                      def.isNotEmpty ? def.first : book.addresses.first;
+                  final others =
+                      all.where((a) => a.id != defaultAddress.id).toList();
+                  body = Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text('Default Address',
+                          style: GoogleFonts.roboto(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w500,
+                              color: MkColors.ink)),
+                      const SizedBox(height: 16),
+                      _AddressCard(
+                        address: defaultAddress,
+                        selected: true,
+                        highlighted: true,
+                        onTap: () => book.select(defaultAddress.id),
+                        onEdit: () => _openForm(initial: defaultAddress),
+                        onDelete: book.saving
+                            ? null
+                            : () => _confirmDelete(defaultAddress),
+                      ),
+                      const SizedBox(height: 8),
+                      _AddMore(onTap: () => _openForm()),
+                      if (others.isNotEmpty) ...[
+                        const SizedBox(height: 24),
+                        Text('Other Address',
+                            style: GoogleFonts.roboto(
+                                fontSize: 18,
+                                fontWeight: FontWeight.w500,
+                                color: MkColors.ink)),
+                        const SizedBox(height: 16),
+                        for (final a in others) ...[
+                          _AddressCard(
+                            address: a,
+                            selected: false,
+                            onTap: book.saving ? null : () => _setDefault(a),
+                            onEdit: () => _openForm(initial: a),
+                            onDelete:
+                                book.saving ? null : () => _confirmDelete(a),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                      ],
+                    ],
+                  );
+                }
+                return ListView(
+                  padding: EdgeInsets.fromLTRB(
+                      16, 24, 16, MediaQuery.of(context).padding.bottom + 24),
+                  children: [
+                    if (widget.selectMode) ...[
+                      Container(
+                        height: 52,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: const [
+                            BoxShadow(color: Color(0x1A000000), blurRadius: 8),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(LucideIcons.search,
+                                size: 22, color: MkColors.ink),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: TextField(
+                                onChanged: (v) =>
+                                    setState(() => _query = v.trim()),
+                                style: GoogleFonts.roboto(fontSize: 14),
+                                decoration: InputDecoration(
+                                  isDense: true,
+                                  filled: false,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  contentPadding: EdgeInsets.zero,
+                                  hintText: 'Search Location',
+                                  hintStyle: GoogleFonts.roboto(
+                                      fontSize: 14, color: MkDetail.text2),
+                                ),
                               ),
                             ),
-                          )
-                        else if (addresses.isEmpty && book.lastError != null)
-                          _AddressNotice(
-                            icon: LucideIcons.cloudOff,
-                            title: "Couldn't load addresses",
-                            body: book.lastErrorMessage ??
-                                'Please try again.',
-                            actionLabel: 'Retry',
-                            onAction: book.refresh,
-                          )
-                        else if (showEmpty)
-                          const _AddressNotice(
-                            icon: LucideIcons.mapPin,
-                            title: 'No saved addresses',
-                            body:
-                                'Add a delivery address so you can check out without typing it every time.',
-                          )
-                        else
-                          for (final address in addresses) ...[
-                            _SavedAddressCard(
-                              address: address,
-                              selected: selectedId == address.id,
-                              onTap: () {
-                                book.select(address.id);
-                                if (widget.selectMode) {
-                                  Navigator.of(context).pop(address);
-                                }
-                              },
-                              onEdit: book.saving
-                                  ? () {}
-                                  : () => _openForm(initial: address),
-                              onSetDefault: (!address.isDefault &&
-                                      !book.saving)
-                                  ? () => _setDefault(address)
-                                  : null,
-                              onDelete: book.saving
-                                  ? null
-                                  : () => _confirmDelete(address),
-                            ),
-                            const SizedBox(height: 9),
                           ],
-                        _AddAddressButton(onTap: () => _openForm()),
-                      ],
-                    ),
-                  ),
-                  _DeliverHereButton(
-                    label: widget.selectMode ? 'Deliver here' : 'Done',
-                    enabled: book.selected != null,
-                    onPressed: () {
-                      final address = book.selected;
-                      if (widget.selectMode) {
-                        if (address == null) return;
-                        Navigator.of(context).pop(address);
-                      } else {
-                        Navigator.of(context).maybePop();
-                      }
-                    },
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _AddressHeader extends StatelessWidget {
-  final String title;
-
-  const _AddressHeader({required this.title});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 76,
-      child: Stack(
-        alignment: Alignment.topCenter,
-        children: [
-          Align(
-            alignment: Alignment.topLeft,
-            child: IconButton(
-              onPressed: () => Navigator.of(context).maybePop(),
-              icon: const Icon(LucideIcons.chevronLeft, size: 26),
-              color: BStoreColors.textPrimary,
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      GestureDetector(
+                        onTap: _useCurrentLocation,
+                        child: Container(
+                          height: 50,
+                          padding: const EdgeInsets.symmetric(horizontal: 9),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: MkColors.brand),
+                          ),
+                          child: Row(
+                            children: [
+                              _locating
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: MkColors.brand))
+                                  : const Icon(LucideIcons.locateFixed,
+                                      size: 22, color: MkColors.brand),
+                              const SizedBox(width: 9),
+                              Text('Use my current location',
+                                  style: GoogleFonts.roboto(
+                                      fontSize: 14, color: MkColors.brand)),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 32),
+                    ],
+                    body,
+                    if (widget.selectMode || book.addresses.isEmpty) ...[
+                      const SizedBox(height: 8),
+                      _AddMore(onTap: () => _openForm()),
+                    ],
+                  ],
+                );
+              },
             ),
-          ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const StoreBsmartWordmark(),
-              const SizedBox(height: 14),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: BStoreColors.textPrimary,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
           ),
         ],
       ),
@@ -258,547 +359,183 @@ class _AddressHeader extends StatelessWidget {
   }
 }
 
-class _MapPreview extends StatelessWidget {
-  const _MapPreview();
+class _AddMore extends StatelessWidget {
+  final VoidCallback onTap;
+  const _AddMore({required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 190,
-      decoration: BStoreDecorations.card(radius: 18),
-      clipBehavior: Clip.antiAlias,
-      child: const CustomPaint(
-        painter: _MapPreviewPainter(),
-        child: Stack(
-          children: [
-            Positioned(
-              left: 112,
-              top: 114,
-              child: _MapPin(size: 50),
-            ),
-            Positioned(
-              right: 104,
-              top: 50,
-              child: _MapPin(size: 50),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MapPreviewPainter extends CustomPainter {
-  const _MapPreviewPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final water = Paint()..color = const Color(0xFFB9E2F1);
-    final park = Paint()..color = const Color(0xFFD9EECF);
-    final land = Paint()..color = const Color(0xFFF3F0EB);
-    final road = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 8
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final roadThin = Paint()
-      ..color = Colors.white
-      ..strokeWidth = 4
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    final roadShadow = Paint()
-      ..color = const Color(0xFFE3DFD7)
-      ..strokeWidth = 10
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawRect(Offset.zero & size, land);
-
-    final bay = Path()
-      ..moveTo(0, 0)
-      ..lineTo(size.width * 0.22, 0)
-      ..cubicTo(size.width * 0.15, size.height * 0.28, size.width * 0.17,
-          size.height * 0.55, size.width * 0.08, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    canvas.drawPath(bay, water);
-
-    for (final rect in [
-      Rect.fromLTWH(size.width * 0.50, 10, 72, 72),
-      Rect.fromLTWH(size.width * 0.74, 20, 110, 72),
-      Rect.fromLTWH(size.width * 0.58, size.height * 0.66, 88, 66),
-      Rect.fromLTWH(size.width * 0.82, size.height * 0.54, 58, 44),
-    ]) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(10)),
-        park,
-      );
-    }
-
-    void drawRoad(List<Offset> points, Paint paint) {
-      final path = Path()..moveTo(points.first.dx, points.first.dy);
-      for (final point in points.skip(1)) {
-        path.lineTo(point.dx, point.dy);
-      }
-      canvas.drawPath(path, roadShadow);
-      canvas.drawPath(path, paint);
-    }
-
-    for (final x in [0.30, 0.43, 0.60, 0.72, 0.86]) {
-      drawRoad([
-        Offset(size.width * x, -8),
-        Offset(size.width * (x - 0.02), size.height * 0.45),
-        Offset(size.width * (x + 0.01), size.height + 8),
-      ], roadThin);
-    }
-
-    for (final y in [0.18, 0.38, 0.58, 0.78]) {
-      drawRoad([
-        Offset(size.width * 0.08, size.height * y),
-        Offset(size.width * 0.44, size.height * (y - 0.03)),
-        Offset(size.width * 0.95, size.height * (y + 0.01)),
-      ], y == 0.58 ? road : roadThin);
-    }
-
-    final textPainter = TextPainter(
-      textDirection: TextDirection.ltr,
-      textAlign: TextAlign.center,
-    );
-
-    void drawLabel(String text, Offset offset, double angle) {
-      canvas.save();
-      canvas.translate(offset.dx, offset.dy);
-      canvas.rotate(angle);
-      textPainter.text = TextSpan(
-        text: text,
-        style: TextStyle(
-          color: Colors.black.withValues(alpha: 0.62),
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: onTap,
+          style: TextButton.styleFrom(
+              padding: EdgeInsets.zero, foregroundColor: MkColors.brand),
+          icon: const Icon(LucideIcons.plus, size: 22),
+          label: Text('Add more address',
+              style: GoogleFonts.roboto(
+                  fontSize: 14, fontWeight: FontWeight.w500)),
         ),
       );
-      textPainter.layout();
-      textPainter.paint(canvas, Offset(-textPainter.width / 2, 0));
-      canvas.restore();
-    }
-
-    drawLabel('Market St', Offset(size.width * 0.46, size.height * 0.41), -0.1);
-    drawLabel('1st Ave', Offset(size.width * 0.70, size.height * 0.34), 1.52);
-    drawLabel(
-        'Kettner Blvd', Offset(size.width * 0.43, size.height * 0.70), 1.55);
-    drawLabel('Marina', Offset(size.width * 0.92, size.height * 0.48), 0);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-class _MapPin extends StatelessWidget {
-  final double size;
-
-  const _MapPin({required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    return Icon(
-      LucideIcons.mapPin,
-      color: BStoreColors.primary,
-      size: size,
-      shadows: [
-        Shadow(
-          color: Colors.black.withValues(alpha: 0.16),
-          blurRadius: 8,
-          offset: const Offset(0, 4),
-        ),
-      ],
-    );
-  }
-}
-
-class _SavedAddressCard extends StatelessWidget {
+class _AddressCard extends StatelessWidget {
   final ShipAddress address;
   final bool selected;
-  final VoidCallback onTap;
+  final bool highlighted;
+  final bool compactActions;
+  final VoidCallback? onTap;
   final VoidCallback onEdit;
-  final VoidCallback? onSetDefault;
   final VoidCallback? onDelete;
-
-  const _SavedAddressCard({
+  const _AddressCard({
     required this.address,
     required this.selected,
     required this.onTap,
     required this.onEdit,
-    required this.onSetDefault,
-    required this.onDelete,
+    this.onDelete,
+    this.highlighted = false,
+    this.compactActions = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    final muted = GoogleFonts.roboto(
+        fontSize: 14,
+        color: MkDetail.text2.withValues(alpha: 0.75),
+        height: 1.4);
+    Widget circle(IconData icon, VoidCallback? tap, Color color) =>
+        GestureDetector(
+          onTap: tap,
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: highlighted ? Colors.white : MkDetail.pageBg,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 20, color: color),
+          ),
+        );
+    return GestureDetector(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(13, 14, 11, 14),
-        decoration: BStoreDecorations.card(radius: 18),
-        child: Row(
-          children: [
-            _AddressRadio(selected: selected),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(LucideIcons.mapPin,
-                          color: BStoreColors.primary, size: 23),
-                      const SizedBox(width: 9),
-                      Flexible(
-                        child: Text(
-                          address.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: BStoreColors.textPrimary,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                      if (address.isDefault) ...[
-                        const SizedBox(width: 8),
-                        const _DefaultBadge(),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    address.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: BStoreColors.textPrimary,
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    address.summaryLine,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: BStoreColors.textSecondary,
-                      fontSize: 13,
-                      height: 1.25,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    address.phone,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: BStoreColors.textSecondary,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 6),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextButton.icon(
-                  onPressed: onEdit,
-                  icon: const Icon(LucideIcons.pencil, size: 18),
-                  label: const Text('Edit'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: BStoreColors.primary,
-                    textStyle: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                PopupMenuButton<String>(
-                  icon: const Icon(LucideIcons.ellipsisVertical, size: 18),
-                  onSelected: (value) {
-                    if (value == 'default') onSetDefault?.call();
-                    if (value == 'delete') onDelete?.call();
-                  },
-                  itemBuilder: (context) => [
-                    if (onSetDefault != null)
-                      const PopupMenuItem(
-                        value: 'default',
-                        child: Text('Set as default'),
-                      ),
-                    if (onDelete != null)
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Text('Delete'),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AddressRadio extends StatelessWidget {
-  final bool selected;
-
-  const _AddressRadio({required this.selected});
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 160),
-      width: 25,
-      height: 25,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: selected ? BStoreColors.primary : BStoreColors.textMuted,
-          width: selected ? 2.2 : 1.2,
-        ),
-      ),
-      child: DecoratedBox(
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: selected ? BStoreColors.primary : Colors.transparent,
-          shape: BoxShape.circle,
+          color: highlighted ? const Color(0xFFF2E1E3) : Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border:
+              Border.all(color: highlighted ? MkColors.brand : MkDetail.line),
         ),
-      ),
-    );
-  }
-}
-
-class _DefaultBadge extends StatelessWidget {
-  const _DefaultBadge();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: BStoreColors.accentPurpleSoft,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: const Text(
-        'Default',
-        style: TextStyle(
-          color: BStoreColors.accentPurple,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
-    );
-  }
-}
-
-class _AddAddressButton extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _AddAddressButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: const CustomPaint(
-          painter: _DashedBorderPainter(),
-          child: SizedBox(
-            height: 56,
-            width: double.infinity,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Icon(
-                  LucideIcons.circlePlus,
-                  color: BStoreColors.primary,
-                  size: 21,
-                ),
-                SizedBox(width: 10),
-                Text(
-                  'Add new address',
-                  style: TextStyle(
-                    color: BStoreColors.primary,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
+                Container(
+                  width: 24,
+                  height: 24,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                        color: selected ? MkColors.brand : MkDetail.grey,
+                        width: 2),
                   ),
+                  child: selected
+                      ? const DecoratedBox(
+                          decoration: BoxDecoration(
+                              color: MkColors.brand, shape: BoxShape.circle))
+                      : null,
                 ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(address.label,
+                      style: GoogleFonts.roboto(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w500,
+                          color: MkColors.ink)),
+                ),
+                if (compactActions)
+                  GestureDetector(
+                    onTap: onEdit,
+                    child: Row(
+                      children: [
+                        Text('Edit',
+                            style: GoogleFonts.roboto(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w500,
+                                color: MkColors.ink)),
+                        const SizedBox(width: 8),
+                        const Icon(LucideIcons.squarePen,
+                            size: 20, color: MkColors.ink),
+                      ],
+                    ),
+                  )
+                else ...[
+                  circle(LucideIcons.squarePen, onEdit, MkColors.ink),
+                  if (onDelete != null) ...[
+                    const SizedBox(width: 16),
+                    circle(LucideIcons.trash2, onDelete, MkColors.brand),
+                  ],
+                ],
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DashedBorderPainter extends CustomPainter {
-  const _DashedBorderPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = BStoreColors.primary
-      ..strokeWidth = 1.2
-      ..style = PaintingStyle.stroke;
-    final rrect = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      const Radius.circular(12),
-    );
-    final path = Path()..addRRect(rrect);
-    for (final metric in path.computeMetrics()) {
-      var distance = 0.0;
-      while (distance < metric.length) {
-        final next = (distance + 2.8).clamp(0.0, metric.length);
-        canvas.drawPath(metric.extractPath(distance, next), paint);
-        distance += 5.2;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _DeliverHereButton extends StatelessWidget {
-  final String label;
-  final VoidCallback onPressed;
-  final bool enabled;
-
-  const _DeliverHereButton({
-    required this.label,
-    required this.onPressed,
-    this.enabled = true,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: BStoreColors.background,
-      padding: EdgeInsets.fromLTRB(
-        BStoreSpacing.screenX,
-        12,
-        BStoreSpacing.screenX,
-        MediaQuery.of(context).padding.bottom + 14,
-      ),
-      child: SizedBox(
-        width: double.infinity,
-        height: 50,
-        child: FilledButton(
-          onPressed: enabled ? onPressed : null,
-          style: BStoreButtons.filled(radius: 10),
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Inline empty / error state for the saved-address list.
-class _AddressNotice extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String body;
-  final String? actionLabel;
-  final Future<void> Function()? onAction;
-
-  const _AddressNotice({
-    required this.icon,
-    required this.title,
-    required this.body,
-    this.actionLabel,
-    this.onAction,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 10),
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 20),
-      decoration: BStoreDecorations.card(radius: 16),
-      child: Column(
-        children: [
-          Icon(icon, color: BStoreColors.primary, size: 34),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: BStoreColors.textPrimary,
-              fontSize: 16,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: BStoreColors.textMuted,
-              fontSize: 12.5,
-              height: 1.35,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 14),
-            OutlinedButton.icon(
-              onPressed: () => onAction!(),
-              icon: const Icon(LucideIcons.refreshCw, size: 16),
-              label: Text(actionLabel!),
-              style: BStoreButtons.outlined(),
-            ),
+            const SizedBox(height: 16),
+            Text(address.name,
+                style: GoogleFonts.roboto(fontSize: 14, color: MkColors.ink)),
+            const SizedBox(height: 8),
+            Text(address.line1, style: muted),
+            const SizedBox(height: 8),
+            Text(
+                [address.city, address.state]
+                        .where((e) => e.trim().isNotEmpty)
+                        .join(', ') +
+                    (address.pincode.isEmpty ? '' : ' - ${address.pincode}'),
+                style: muted),
+            if (!compactActions && address.phone.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text.rich(TextSpan(children: [
+                TextSpan(text: 'Mobile: ', style: muted),
+                TextSpan(
+                    text: address.phone,
+                    style:
+                        GoogleFonts.roboto(fontSize: 14, color: MkColors.ink)),
+              ])),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Store-themed popup dialog for adding/editing an address.
+/// Add / edit address sheet (Figma "Edit / Add Address").
 ///
 /// Returns the saved [ShipAddress], or null when dismissed.
 Future<ShipAddress?> showAddressFormDialog(
   BuildContext context, {
   ShipAddress? initial,
 }) {
-  return showDialog<ShipAddress>(
+  return showModalBottomSheet<ShipAddress>(
     context: context,
-    builder: (dialogContext) => Theme(
-      data: BStoreTheme.data(dialogContext),
-      child: Dialog(
-        backgroundColor: BStoreColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-        ),
-        insetPadding: const EdgeInsets.symmetric(horizontal: 20),
-        child: _AddressFormSheet(initial: initial),
-      ),
-    ),
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+    builder: (_) => _AddressFormSheet(initial: initial),
   );
 }
 
+const _indianStates = [
+  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chhattisgarh',
+  'Delhi', 'Goa', 'Gujarat', 'Haryana', 'Himachal Pradesh', 'Jammu and Kashmir',
+  'Jharkhand', 'Karnataka', 'Kerala', 'Ladakh', 'Madhya Pradesh', 'Maharashtra',
+  'Manipur', 'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry',
+  'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana', 'Tripura',
+  'Uttar Pradesh', 'Uttarakhand', 'West Bengal', //
+];
+
 class _AddressFormSheet extends StatefulWidget {
   final ShipAddress? initial;
-
   const _AddressFormSheet({required this.initial});
 
   @override
@@ -811,8 +548,8 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
   late final TextEditingController _phone;
   late final TextEditingController _line1;
   late final TextEditingController _city;
-  late final TextEditingController _state;
   late final TextEditingController _pincode;
+  String? _state;
 
   @override
   void initState() {
@@ -823,8 +560,9 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     _phone = TextEditingController(text: initial?.phone ?? '');
     _line1 = TextEditingController(text: initial?.line1 ?? '');
     _city = TextEditingController(text: initial?.city ?? '');
-    _state = TextEditingController(text: initial?.state ?? '');
     _pincode = TextEditingController(text: initial?.pincode ?? '');
+    final s = initial?.state.trim() ?? '';
+    _state = s.isEmpty ? null : s;
   }
 
   @override
@@ -834,7 +572,6 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
     _phone.dispose();
     _line1.dispose();
     _city.dispose();
-    _state.dispose();
     _pincode.dispose();
     super.dispose();
   }
@@ -852,151 +589,191 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
         pincode.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Fill name, phone, address, city and pincode.'),
-        ),
+            content: Text('Fill name, phone, address, city and pincode.')),
       );
       return;
     }
-    Navigator.of(context).pop(
-      ShipAddress(
-        id: widget.initial?.id ?? '',
-        label: _label.text.trim().isEmpty ? 'Home' : _label.text.trim(),
-        name: name,
-        phone: phone,
-        line1: line1,
-        city: city,
-        state: _state.text.trim(),
-        pincode: pincode,
-        isDefault: widget.initial?.isDefault ?? false,
-      ),
-    );
+    Navigator.of(context).pop(ShipAddress(
+      id: widget.initial?.id ?? '',
+      label: _label.text.trim().isEmpty ? 'Home' : _label.text.trim(),
+      name: name,
+      phone: phone,
+      line1: line1,
+      city: city,
+      state: _state ?? '',
+      pincode: pincode,
+      isDefault: widget.initial?.isDefault ?? false,
+    ));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.initial == null ? 'Add address' : 'Edit address',
-                    style: const TextStyle(
-                      color: BStoreColors.textPrimary,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(LucideIcons.x, size: 20),
-                  color: BStoreColors.textSecondary,
-                  tooltip: 'Close',
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            _AddressTextField(controller: _label, label: 'Label (Home / Work)'),
-            const SizedBox(height: 10),
-            _AddressTextField(controller: _name, label: 'Full name'),
-            const SizedBox(height: 10),
-            _AddressTextField(
-              controller: _phone,
-              label: 'Phone',
-              keyboardType: TextInputType.phone,
-            ),
-            const SizedBox(height: 10),
-            _AddressTextField(controller: _line1, label: 'Address line'),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _AddressTextField(controller: _city, label: 'City'),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _AddressTextField(controller: _state, label: 'State'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _AddressTextField(
-              controller: _pincode,
-              label: 'Pincode',
-              keyboardType: TextInputType.number,
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    style: BStoreButtons.outlined(),
-                    child: const Text('Cancel'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: _save,
-                    style: BStoreButtons.filled(),
-                    child: Text(widget.initial == null
-                        ? 'Save address'
-                        : 'Update address'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _AddressTextField extends StatelessWidget {
-  final TextEditingController controller;
-  final String label;
-  final TextInputType? keyboardType;
-
-  const _AddressTextField({
-    required this.controller,
-    required this.label,
-    this.keyboardType,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // Pinned light styling: the store has no dark mode.
-    return TextField(
-      controller: controller,
-      keyboardType: keyboardType,
-      style: const TextStyle(
-        color: BStoreColors.textPrimary,
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-      ),
-      decoration: InputDecoration(
-        labelText: label,
-        labelStyle: const TextStyle(color: BStoreColors.textMuted),
-        hintStyle: const TextStyle(color: BStoreColors.textMuted),
+  InputDecoration _deco(String hint) => InputDecoration(
+        hintText: hint,
+        hintStyle: GoogleFonts.roboto(fontSize: 16, color: MkDetail.text2),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: const Color(0xFFE1E7E7),
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+            const EdgeInsets.symmetric(horizontal: 10, vertical: 18),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: BStoreColors.border),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
-          borderSide: const BorderSide(color: BStoreColors.primary),
+          borderSide: const BorderSide(color: MkColors.brand),
+        ),
+      );
+
+  Widget _field(String label, Widget input) => Padding(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(label,
+                style: GoogleFonts.roboto(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w500,
+                    color: MkColors.ink)),
+            const SizedBox(height: 8),
+            input,
+          ],
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final isNew = widget.initial == null || widget.initial!.id.isEmpty;
+    final text = GoogleFonts.roboto(fontSize: 16, color: MkColors.ink);
+    return Padding(
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.88),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 12),
+            Center(
+              child: Container(
+                width: 64,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE3E7EF),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(isNew ? 'Add Address' : 'Edit Address',
+                        style: GoogleFonts.sourceSans3(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                            color: MkColors.ink)),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).maybePop(),
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: const BoxDecoration(
+                          color: MkDetail.pageBg, shape: BoxShape.circle),
+                      child: const Icon(LucideIcons.x,
+                          size: 20, color: MkColors.brand),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1, indent: 24, endIndent: 24),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _field(
+                        'Full Name',
+                        TextField(
+                            controller: _name,
+                            style: text,
+                            decoration: _deco('Enter Full name'))),
+                    _field(
+                        'Mobile Number',
+                        TextField(
+                            controller: _phone,
+                            style: text,
+                            keyboardType: TextInputType.phone,
+                            decoration: _deco('Enter mobile number'))),
+                    _field(
+                        'Street Address',
+                        TextField(
+                            controller: _line1,
+                            style: text,
+                            decoration: _deco('Enter Street Address'))),
+                    _field(
+                        'City',
+                        TextField(
+                            controller: _city,
+                            style: text,
+                            decoration: _deco('Enter City'))),
+                    _field(
+                      'State',
+                      DropdownButtonFormField<String>(
+                        initialValue:
+                            _indianStates.contains(_state) ? _state : null,
+                        isExpanded: true,
+                        icon: const Icon(Icons.arrow_drop_down,
+                            color: MkColors.ink),
+                        decoration: _deco('Select State'),
+                        style: text,
+                        items: [
+                          for (final s in _indianStates)
+                            DropdownMenuItem(value: s, child: Text(s)),
+                        ],
+                        onChanged: (v) => setState(() => _state = v),
+                      ),
+                    ),
+                    _field(
+                        'Pincode',
+                        TextField(
+                            controller: _pincode,
+                            style: text,
+                            keyboardType: TextInputType.number,
+                            decoration: _deco('Enter Pincode'))),
+                    _field(
+                        'Save as',
+                        TextField(
+                            controller: _label,
+                            style: text,
+                            decoration: _deco('Home / Office'))),
+                  ],
+                ),
+              ),
+            ),
+            Container(
+              padding: EdgeInsets.fromLTRB(
+                  24, 12, 24, MediaQuery.of(context).padding.bottom + 12),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                      color: Color(0x1A000000),
+                      blurRadius: 10,
+                      offset: Offset(0, -2)),
+                ],
+              ),
+              child: MkPrimaryButton(label: 'Save Address', onTap: _save),
+            ),
+          ],
         ),
       ),
     );

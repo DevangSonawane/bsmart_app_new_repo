@@ -14,6 +14,7 @@ import '../../widgets/safe_network_image.dart';
 import 'shared/marketplace_figma_home.dart';
 import 'shared/marketplace_listing_card.dart';
 import 'shared/marketplace_people_section.dart';
+import 'shared/marketplace_tab_sections.dart';
 import 'shared/marketplace_swiggy_header.dart';
 import 'shared/store_shared_widgets.dart';
 import 'store_address_book.dart';
@@ -282,17 +283,25 @@ class _VisitorMarketplaceHomePageState
     return null;
   }
 
-  List<MkListingTab> get _listingTabs => _homeTab == MkHomeTab.people
-      ? const [
-          MkListingTab.newlyArrived,
-          MkListingTab.nearbyServices,
-          MkListingTab.under499,
-        ]
-      : const [
-          MkListingTab.newlyArrived,
-          MkListingTab.under499,
-          MkListingTab.recentlyBrowsed,
-        ];
+  // Listing tabs per Figma frame.
+  List<MkListingTab> get _listingTabs => switch (_homeTab) {
+        MkHomeTab.people => const [
+            MkListingTab.newlyArrived,
+            MkListingTab.nearbyServices,
+            MkListingTab.under499,
+          ],
+        MkHomeTab.services => const [
+            MkListingTab.newlyArrived,
+            MkListingTab.nearbyServices,
+            MkListingTab.under499,
+            MkListingTab.recentlyBrowsed,
+          ],
+        MkHomeTab.all || MkHomeTab.products => const [
+            MkListingTab.newlyArrived,
+            MkListingTab.under499,
+            MkListingTab.recentlyBrowsed,
+          ],
+      };
 
   void _selectHomeTab(MkHomeTab tab) {
     setState(() {
@@ -459,7 +468,21 @@ class _VisitorMarketplaceHomePageState
     final searching = _searchQuery.trim().isNotEmpty;
     final showPromos = _homeTab == MkHomeTab.all && !searching;
     final showPeople = _homeTab == MkHomeTab.people && !searching;
+    final showProducts = _homeTab == MkHomeTab.products && !searching;
+    final showServices = _homeTab == MkHomeTab.services && !searching;
     final catalogCategories = _headerCategories();
+    // The Products and Services frames leave the hero empty under the search
+    // bar (same height as the other tabs' banners).
+    final Widget? heroBanner = switch (_homeTab) {
+      MkHomeTab.products || MkHomeTab.services => const SizedBox(height: 197),
+      MkHomeTab.people => MkPeopleHeroBanner(
+          creators: mkCreatorsFromCatalog(store.products, store.services)
+              .where((c) => c.avatarUrl.isNotEmpty)
+              .take(3)
+              .toList(),
+        ),
+      MkHomeTab.all => null,
+    };
     final listing = _figmaListing();
     final emptyBody = switch (_listingTab) {
       _ when searching => 'No listings match "${_searchQuery.trim()}".',
@@ -486,13 +509,15 @@ class _VisitorMarketplaceHomePageState
         ),
         MkFolderTabs(selected: _homeTab, onSelected: _selectHomeTab),
         MkHero(
-          showBanner: showPromos || showPeople,
+          showBanner: !searching,
           theme: MkTabTheme.of(_homeTab),
-          textOnly: _homeTab == MkHomeTab.people,
+          banner: heroBanner,
           onExplore: () => _selectHomeTab(MkHomeTab.products),
           search: MkSearchField(
             controller: _searchController,
             onChanged: (value) => setState(() => _searchQuery = value),
+            // Figma: the search bar opens the dedicated Search screen.
+            onTap: () => openStoreSearch(context),
           ),
         ),
         if (showPromos) ...[
@@ -524,6 +549,7 @@ class _VisitorMarketplaceHomePageState
           const SizedBox(height: 32),
           MkPopularServices(
             onTap: (svc) => openStoreSearch(context, query: svc.title),
+            onSeeAll: () => _selectHomeTab(MkHomeTab.services),
           ),
           const SizedBox(height: 22),
           MkBrowseByLifestyle(
@@ -535,6 +561,31 @@ class _VisitorMarketplaceHomePageState
         ] else if (showPeople) ...[
           const SizedBox(height: 32),
           ..._peopleSections(context),
+        ] else if (showProducts) ...[
+          const SizedBox(height: 32),
+          ...mkPanelRows(context, mkProductPanels, store.products),
+          MkTrendySummer(
+            audienceIndex: _summerAudience,
+            onAudienceSelected: (i) => setState(() => _summerAudience = i),
+            onItemTap: (item) => openStoreSearch(context, query: item.label),
+            onExploreAll: () => openStoreSearch(context,
+                query:
+                    '${mkSummerAudiences[_summerAudience]} summer collection'),
+          ),
+          const SizedBox(height: 32),
+          MkBrowseByLifestyle(
+            onTap: (l) => openStoreSearch(context, query: l.label),
+          ),
+          const SizedBox(height: 18),
+          const MkProductStories(),
+        ] else if (showServices) ...[
+          const SizedBox(height: 36),
+          ...mkPanelRows(context, mkServicePanels, store.services),
+          MkPopularServices(
+            onTap: (svc) => openStoreSearch(context, query: svc.title),
+            onSeeAll: () => openStoreSearch(context, query: 'services'),
+          ),
+          const SizedBox(height: 22),
         ] else
           const SizedBox(height: 16),
         ...[
@@ -592,7 +643,15 @@ class _VisitorMarketplaceHomePageState
               child: KeyedSubtree(
                 key: ValueKey(
                     '${_homeTab.name}|${_listingTab.name}|${_selectedCategory ?? ''}'),
-                child: MkProductGrid(items: listing),
+                // ALL uses the staggered grid with promo tiles; the other
+                // tabs use a plain grid of the same compact cards.
+                child: showPromos
+                    ? MkStaggeredGrid(
+                        items: listing,
+                        onPromoTap: (p) =>
+                            openStoreSearch(context, query: p.query),
+                      )
+                    : MkCompactGrid(items: listing),
               ),
             ),
           const SizedBox(height: 32),

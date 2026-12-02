@@ -18,6 +18,14 @@ class ServiceCartState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Swaps [old] for [updated] in place (quantity or slot changes).
+  void replace(ServiceCartLine old, ServiceCartLine updated) {
+    final i = lines.indexOf(old);
+    if (i < 0) return;
+    lines[i] = updated;
+    notifyListeners();
+  }
+
   void remove(ServiceCartLine line) {
     lines.remove(line);
     notifyListeners();

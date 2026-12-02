@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -8,13 +9,17 @@ import '../../services/supabase_service.dart';
 import '../../services/wallet_service.dart';
 import '../../utils/url_helper.dart';
 import '../../widgets/safe_network_image.dart';
+import 'shared/marketplace_availability_picker.dart';
+import 'shared/marketplace_creator_page.dart';
+import 'shared/marketplace_detail_widgets.dart';
+import 'shared/marketplace_figma_home.dart';
 import 'shared/store_shared_widgets.dart';
 import 'shared/store_money.dart';
 import 'store_theme.dart';
 import 'store_address_book.dart';
 import 'store_models.dart';
 import 'store_saved_address_page.dart';
-import 'service_cart_page.dart';
+import 'visitor_store_cart_page.dart';
 import 'service_cart_state.dart';
 import 'service_date_overrides.dart';
 
@@ -22,10 +27,15 @@ class VisitorServiceBookingFlowPage extends StatefulWidget {
   final String? ownerUserId;
   final StoreMockCatalogItem item;
 
+  /// Sub-service quantities chosen on the service page (name → count).
+  /// When empty, the first sub-service is preselected as before.
+  final Map<String, int> initialSubservices;
+
   const VisitorServiceBookingFlowPage({
     super.key,
     required this.ownerUserId,
     required this.item,
+    this.initialSubservices = const {},
   });
 
   String get imageUrl => item.imageUrl;
@@ -75,8 +85,12 @@ class _VisitorServiceBookingFlowPageState
     _dateWindowStart = _selectedDate;
     _providerFuture = _loadProvider();
     StoreAddressBook.instance.ensureLoaded();
-    for (final name in _defaultSubservices()) {
-      _subserviceQuantities[name] = 1;
+    if (widget.initialSubservices.isNotEmpty) {
+      _subserviceQuantities.addAll(widget.initialSubservices);
+    } else {
+      for (final name in _defaultSubservices()) {
+        _subserviceQuantities[name] = 1;
+      }
     }
   }
 
@@ -432,8 +446,9 @@ class _VisitorServiceBookingFlowPageState
         'customer_address': address.toCustomerJson(),
       },
     ));
-    Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const ServiceCartPage()));
+    // Services join products in the redesigned cart (Figma "My cart").
+    Navigator.of(context).pushReplacement(MaterialPageRoute(
+        builder: (_) => const VisitorStoreCartScreen(showContinueShopping: true)));
   }
 
   /// Converts "10:00 AM" to {"start": "10:00", "end": "12:00"} (2h default).
@@ -600,8 +615,205 @@ class _VisitorServiceBookingFlowPageState
     return null;
   }
 
+  // ── Redesigned first screen (Figma "Select Availability") ──
+  void _bookNow() {
+    if (_selectedDayUnavailable) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(_unavailableMessage)));
+      return;
+    }
+    if (_hasVariants && _subserviceQuantities.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Add at least one service.')),
+      );
+      return;
+    }
+    _ensureTimeInSlots();
+    setState(() => _step = 1);
+  }
+
+  Widget _buildAvailabilityScreen(BuildContext context) {
+    final options = {for (final o in _allSubservices) o['name']: o};
+    final lines = <Widget>[];
+    if (_subserviceQuantities.isEmpty) {
+      lines.add(_MkSelectedServiceTile(
+        title: widget.title,
+        price: widget.price,
+        duration: widget.duration,
+        quantity: _baseQuantity,
+        onRemove: null,
+      ));
+    } else {
+      for (final e in _subserviceQuantities.entries) {
+        final o = options[e.key];
+        final price = double.tryParse('${o?['price'] ?? ''}');
+        final hours = (o?['hours'] ?? '').toString();
+        lines.add(_MkSelectedServiceTile(
+          title: e.key,
+          price: price == null ? '' : formatStoreMoney(price),
+          duration: hours.isEmpty ? '' : '${hours}h',
+          quantity: e.value,
+          onRemove: () => setState(() => _subserviceQuantities.remove(e.key)),
+        ));
+      }
+    }
+    final count =
+        _subserviceQuantities.isEmpty ? 1 : _subserviceQuantities.length;
+    final times = [..._morningSlots, ..._afternoonSlots];
+    return Scaffold(
+      backgroundColor: MkDetail.pageBg,
+      body: AnimatedBuilder(
+        animation: StoreAddressBook.instance,
+        builder: (context, _) => Column(
+          children: [
+            const MkTopBar(title: 'Select Availability'),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  MkWhiteSection(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text('Services ($count)',
+                                  style: GoogleFonts.roboto(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w500,
+                                      color: MkColors.ink)),
+                            ),
+                            GestureDetector(
+                              onTap: () => Navigator.of(context).maybePop(),
+                              behavior: HitTestBehavior.opaque,
+                              child: Row(
+                                children: [
+                                  Text('Add More',
+                                      style: GoogleFonts.roboto(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w500,
+                                          color: MkColors.brand)),
+                                  const SizedBox(width: 8),
+                                  const Icon(LucideIcons.plus,
+                                      size: 22, color: MkColors.brand),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 16),
+                        for (var i = 0; i < lines.length; i++) ...[
+                          if (i > 0) const SizedBox(height: 16),
+                          lines[i],
+                        ],
+                        const SizedBox(height: 24),
+                        MkAvailabilityPicker(
+                          dates: [for (final d in _visibleDates) d.value],
+                          selectedDate: _selectedDate,
+                          isDateUnavailable: _isDateUnavailable,
+                          onDateSelected: (d) {
+                            setState(() => _selectedDate = d);
+                            _ensureTimeInSlots();
+                          },
+                          onMonthTap: _pickDate,
+                          times: times,
+                          selectedTime: _selectedTime,
+                          onTimeSelected: (t) =>
+                              setState(() => _selectedTime = t),
+                          dayUnavailableMessage: _selectedDayUnavailable
+                              ? _unavailableMessage
+                              : null,
+                          durations: const ['1-2 hrs', '2-3 hrs', '3-4 hrs'],
+                          selectedDuration: _selectedDuration,
+                          onDurationSelected: (d) =>
+                              setState(() => _selectedDuration = d),
+                          locationLabel: _address?.summaryLine,
+                          onLocationTap: _pickAddress,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Container(
+              color: Colors.white,
+              padding: EdgeInsets.fromLTRB(
+                  16, 16, 16, MediaQuery.of(context).padding.bottom + 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_bookingError != null || _selectedDayUnavailable)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF7F4C5),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(LucideIcons.info, size: 16),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              _bookingError ??
+                                  'Pick a date and time to book or add this to your cart',
+                              style: GoogleFonts.roboto(
+                                  fontSize: 14, color: MkColors.ink),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  Row(
+                    children: [
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Total',
+                              style: GoogleFonts.roboto(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                  color: MkDetail.grey)),
+                          Text(_estimatedTotalLabel,
+                              style: GoogleFonts.roboto(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w500,
+                                  color: MkColors.ink)),
+                        ],
+                      ),
+                      const Spacer(),
+                      SizedBox(
+                        width: 121,
+                        child:
+                            MkPrimaryButton(label: 'Book Now', onTap: _bookNow),
+                      ),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 130,
+                        child: MkPrimaryButton(
+                          label: 'Add to cart',
+                          outlined: true,
+                          onTap: _addToServiceCart,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_step == 0) return _buildAvailabilityScreen(context);
     return FutureBuilder<_BookingProvider?>(
       future: _providerFuture,
       builder: (context, snapshot) {
@@ -648,33 +860,7 @@ class _VisitorServiceBookingFlowPageState
                           AnimatedSwitcher(
                             duration: const Duration(milliseconds: 180),
                             child: switch (_step) {
-                              0 => _SelectAvailabilityStep(
-                                  key: const ValueKey('availability'),
-                                  dates: _visibleDates,
-                                  selectedDate: _selectedDate,
-                                  selectedTime: _selectedTime,
-                                  selectedDuration: _selectedDuration,
-                                  morningTimes: _morningSlots,
-                                  afternoonTimes: _afternoonSlots,
-                                  dayUnavailable: _selectedDayUnavailable,
-                                  unavailableMessage: _unavailableMessage,
-                                  isDateUnavailable: _isDateUnavailable,
-                                  serviceAddress: _address?.summaryLine ??
-                                      'Add a service address',
-                                  onDateSelected: (date) {
-                                    setState(() => _selectedDate = date);
-                                    _ensureTimeInSlots();
-                                  },
-                                  onCalendarTap: _pickDate,
-                                  onTimeSelected: (time) {
-                                    setState(() => _selectedTime = time);
-                                  },
-                                  onDurationChanged: (value) {
-                                    if (value == null) return;
-                                    setState(() => _selectedDuration = value);
-                                  },
-                                  onAddressTap: _pickAddress,
-                                ),
+                              0 => const SizedBox.shrink(),
                               1 => _ReviewRequestStep(
                                   key: const ValueKey('review'),
                                   service: widget,
@@ -858,555 +1044,6 @@ class _BookingProvider {
     required this.avatarUrl,
     required this.avatarHeaders,
   });
-}
-
-class _SelectAvailabilityStep extends StatelessWidget {
-  final List<_BookingDate> dates;
-  final DateTime selectedDate;
-  final String selectedTime;
-  final String selectedDuration;
-  final List<String> morningTimes;
-  final List<String> afternoonTimes;
-  final bool dayUnavailable;
-  final String unavailableMessage;
-  final bool Function(DateTime date) isDateUnavailable;
-  final String serviceAddress;
-  final ValueChanged<DateTime> onDateSelected;
-  final VoidCallback onCalendarTap;
-  final ValueChanged<String> onTimeSelected;
-  final ValueChanged<String?> onDurationChanged;
-  final VoidCallback onAddressTap;
-
-  const _SelectAvailabilityStep({
-    super.key,
-    required this.dates,
-    required this.selectedDate,
-    required this.selectedTime,
-    required this.selectedDuration,
-    required this.morningTimes,
-    required this.afternoonTimes,
-    required this.dayUnavailable,
-    required this.unavailableMessage,
-    required this.isDateUnavailable,
-    required this.serviceAddress,
-    required this.onDateSelected,
-    required this.onCalendarTap,
-    required this.onTimeSelected,
-    required this.onDurationChanged,
-    required this.onAddressTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionLabel('Select date'),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 66,
-          child: Row(
-            children: [
-              for (var i = 0; i < dates.length; i++) ...[
-                Expanded(
-                  child: _DateChip(
-                    date: dates[i],
-                    selected: dates[i].isSameDay(selectedDate),
-                    unavailable: isDateUnavailable(dates[i].value),
-                    onTap: () => onDateSelected(dates[i].value),
-                  ),
-                ),
-                if (i != dates.length - 1) const SizedBox(width: 6),
-              ],
-              const SizedBox(width: 6),
-              _CalendarChip(onTap: onCalendarTap),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          decoration: BoxDecoration(
-            color: const Color(0xFFEAF7F6),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              const Icon(LucideIcons.calendarCheck,
-                  color: Color(0xFF078D92), size: 18),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  _BookingDate(selectedDate).heading,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: Color(0xFF060D35),
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              InkWell(
-                onTap: onCalendarTap,
-                borderRadius: BorderRadius.circular(8),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-                  child: Text(
-                    'Change',
-                    style: TextStyle(
-                      color: Color(0xFF078D92),
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 18),
-        if (dayUnavailable) ...[
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFDECEA),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(
-              unavailableMessage,
-              style: const TextStyle(
-                color: Color(0xFFB3261E),
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
-        if (morningTimes.isNotEmpty || afternoonTimes.isNotEmpty) ...[
-          const _SectionLabel('Select time'),
-          const SizedBox(height: 10),
-        ],
-        if (morningTimes.isNotEmpty) ...[
-          const _SlotHeading('Morning'),
-          const SizedBox(height: 10),
-          _TimeGrid(
-            times: morningTimes,
-            selectedTime: selectedTime,
-            onTimeSelected: onTimeSelected,
-          ),
-          const SizedBox(height: 18),
-        ],
-        if (afternoonTimes.isNotEmpty) ...[
-          const _SlotHeading('Afternoon'),
-          const SizedBox(height: 10),
-          _TimeGrid(
-            times: afternoonTimes,
-            selectedTime: selectedTime,
-            onTimeSelected: onTimeSelected,
-          ),
-          const SizedBox(height: 18),
-        ],
-        const _SectionLabel('Duration'),
-        const SizedBox(height: 10),
-        _BookingSelectTile(
-          icon: LucideIcons.clock3,
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              value: selectedDuration,
-              isExpanded: true,
-              dropdownColor: Colors.white,
-              icon: const Icon(LucideIcons.chevronDown,
-                  size: 18, color: Color(0xFF060D35)),
-              style: const TextStyle(
-                color: Color(0xFF060D35),
-                fontSize: 13.5,
-                fontWeight: FontWeight.w800,
-              ),
-              items: const [
-                DropdownMenuItem(
-                  value: '1-2 hrs',
-                  child: Text('1-2 hrs',
-                      style: TextStyle(color: Color(0xFF060D35))),
-                ),
-                DropdownMenuItem(
-                  value: '2-3 hrs',
-                  child: Text('2-3 hrs',
-                      style: TextStyle(color: Color(0xFF060D35))),
-                ),
-                DropdownMenuItem(
-                  value: '3-4 hrs',
-                  child: Text('3-4 hrs',
-                      style: TextStyle(color: Color(0xFF060D35))),
-                ),
-              ],
-              onChanged: onDurationChanged,
-            ),
-          ),
-        ),
-        const SizedBox(height: 18),
-        const _SectionLabel('Service address'),
-        const SizedBox(height: 10),
-        InkWell(
-          onTap: onAddressTap,
-          borderRadius: BorderRadius.circular(12),
-          child: _BookingSelectTile(
-            icon: LucideIcons.mapPin,
-            trailing: LucideIcons.chevronRight,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  serviceAddress.isEmpty
-                      ? 'Tap to select address'
-                      : serviceAddress,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: serviceAddress.isEmpty
-                        ? const Color(0xFF078D92)
-                        : const Color(0xFF060D35),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  final String label;
-
-  const _SectionLabel(this.label);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: const TextStyle(
-        color: Color(0xFF060D35),
-        fontSize: 15,
-        fontWeight: FontWeight.w900,
-      ),
-    );
-  }
-}
-
-class _DateChip extends StatelessWidget {
-  final _BookingDate date;
-  final bool selected;
-  final bool unavailable;
-  final VoidCallback onTap;
-
-  const _DateChip({
-    required this.date,
-    required this.selected,
-    required this.onTap,
-    this.unavailable = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    if (unavailable && !selected) {
-      return Tooltip(
-        message: 'Unavailable on ${date.heading}',
-        triggerMode: TooltipTriggerMode.tap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF3F4F6),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE2E6EA), width: 1.2),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                date.day,
-                style: const TextStyle(
-                  color: Color(0xFF9AA1B2),
-                  fontSize: 10,
-                  height: 1.05,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                date.date,
-                style: const TextStyle(
-                  color: Color(0xFF9AA1B2),
-                  fontSize: 16,
-                  height: 1,
-                  fontWeight: FontWeight.w900,
-                  decoration: TextDecoration.lineThrough,
-                ),
-              ),
-              const SizedBox(height: 3),
-              const FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'Unavailable',
-                  style: TextStyle(
-                    color: Color(0xFFB3261E),
-                    fontSize: 8.5,
-                    height: 1.05,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    return InkWell(
-      onTap: selected ? null : onTap,
-      borderRadius: BorderRadius.circular(14),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? const Color(0xFF078D92) : Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? const Color(0xFF078D92) : const Color(0xFFE2E6EA),
-            width: selected ? 0 : 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: selected
-                  ? const Color(0xFF078D92).withValues(alpha: 0.32)
-                  : Colors.black.withValues(alpha: 0.045),
-              blurRadius: 14,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              date.day,
-              style: TextStyle(
-                color: selected ? Colors.white : const Color(0xFF060D35),
-                fontSize: 10,
-                height: 1.05,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              date.date,
-              style: TextStyle(
-                color: selected ? Colors.white : const Color(0xFF060D35),
-                fontSize: 16,
-                height: 1,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              date.month,
-              style: TextStyle(
-                color: selected
-                    ? Colors.white.withValues(alpha: 0.85)
-                    : const Color(0xFF29304D),
-                fontSize: 10,
-                height: 1.05,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CalendarChip extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _CalendarChip({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 38,
-      height: 66,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFE2E6EA)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.045),
-                blurRadius: 14,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: const Icon(
-            LucideIcons.calendarDays,
-            color: Color(0xFF060D35),
-            size: 18,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SlotHeading extends StatelessWidget {
-  final String label;
-
-  const _SlotHeading(this.label);
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      label,
-      style: const TextStyle(
-        color: Color(0xFF684AC8),
-        fontSize: 12.5,
-        fontWeight: FontWeight.w900,
-      ),
-    );
-  }
-}
-
-class _TimeGrid extends StatelessWidget {
-  final List<String> times;
-  final String selectedTime;
-  final ValueChanged<String> onTimeSelected;
-
-  const _TimeGrid({
-    required this.times,
-    required this.selectedTime,
-    required this.onTimeSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final maxWidth =
-            constraints.maxWidth.isFinite ? constraints.maxWidth : 340.0;
-        const gap = 10.0;
-        final chipWidth = ((maxWidth - gap * 2) / 3).clamp(96.0, 160.0);
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final time in times)
-              SizedBox(
-                width: chipWidth,
-                child: _TimeChip(
-                  label: time,
-                  selected: selectedTime == time,
-                  onTap: () => onTimeSelected(time),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
-}
-
-class _TimeChip extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _TimeChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 42,
-      child: OutlinedButton(
-        onPressed: selected ? null : onTap,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: selected ? const Color(0xFF078D92) : Colors.white,
-          foregroundColor: selected ? Colors.white : const Color(0xFF060D35),
-          side: BorderSide(
-            color: selected ? const Color(0xFF078D92) : const Color(0xFFE1E5EA),
-            width: 1.2,
-          ),
-          padding: const EdgeInsets.symmetric(horizontal: 8),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(11),
-          ),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BookingSelectTile extends StatelessWidget {
-  final IconData icon;
-  final Widget child;
-  final IconData? trailing;
-
-  const _BookingSelectTile({
-    required this.icon,
-    required this.child,
-    this.trailing,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(minHeight: 44),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: storeSoftCardDecoration(radius: 10),
-      child: Row(
-        children: [
-          Icon(icon, color: const Color(0xFF29304D), size: 18),
-          const SizedBox(width: 9),
-          Expanded(
-            child: DefaultTextStyle(
-              style: const TextStyle(
-                color: Color(0xFF29304D),
-                fontSize: 12,
-                height: 1.15,
-                fontWeight: FontWeight.w600,
-              ),
-              child: child,
-            ),
-          ),
-          if (trailing != null) ...[
-            const SizedBox(width: 8),
-            Icon(trailing, color: const Color(0xFF29304D), size: 18),
-          ],
-        ],
-      ),
-    );
-  }
 }
 
 class _SubservicePicker extends StatelessWidget {
@@ -2645,4 +2282,151 @@ String _formatSubPrice(dynamic raw) {
   final parsed = num.tryParse(text);
   if (parsed == null) return '₹$text';
   return formatStoreMoney(parsed.toDouble());
+}
+
+class _MkSelectedServiceTile extends StatelessWidget {
+  final String title;
+  final String price;
+  final String duration;
+  final int quantity;
+  final VoidCallback? onRemove;
+  const _MkSelectedServiceTile({
+    required this.title,
+    required this.price,
+    required this.duration,
+    required this.quantity,
+    required this.onRemove,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final meta = [
+      if (price.isNotEmpty) price,
+      if (duration.isNotEmpty) duration,
+      '$quantity Qty',
+    ].join('  •  ');
+    return Container(
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        boxShadow: const [
+          BoxShadow(
+              color: MkColors.shadow, blurRadius: 10, offset: Offset(0, 4)),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style:
+                        GoogleFonts.roboto(fontSize: 16, color: MkColors.ink)),
+                const SizedBox(height: 6),
+                Text(meta,
+                    style: GoogleFonts.roboto(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w500,
+                        color: MkDetail.text2)),
+              ],
+            ),
+          ),
+          if (onRemove != null)
+            GestureDetector(
+              onTap: onRemove,
+              child: Container(
+                width: 40,
+                height: 40,
+                decoration: const BoxDecoration(
+                    color: MkDetail.pageBg, shape: BoxShape.circle),
+                child:
+                    const Icon(LucideIcons.x, size: 20, color: MkColors.brand),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Hourly start slots ("10:00 AM") a service offers on [date], from its
+/// `weekly_availability` and `date_overrides`. Returns null when the service
+/// has no availability data (any time may be requested). Used by the cart's
+/// "Change Availability" sheet so it offers the same slots as booking.
+List<String>? mkServiceSlotLabels(Map<String, dynamic> raw, DateTime date) {
+  const keys = [
+    'monday',
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+    'saturday',
+    'sunday',
+  ];
+  int? hm(String v) {
+    final p = v.trim().split(':');
+    if (p.length != 2) return null;
+    final h = int.tryParse(p[0]);
+    final m = int.tryParse(p[1]);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return h * 60 + m;
+  }
+
+  String label(int minutes) {
+    final h = minutes ~/ 60;
+    final m = minutes % 60;
+    final twelve = h % 12 == 0 ? 12 : h % 12;
+    return '$twelve:${m.toString().padLeft(2, '0')} ${h >= 12 ? 'PM' : 'AM'}';
+  }
+
+  final override = findServiceDateOverride(raw, date);
+  final weekly = raw['weekly_availability'];
+  if (override == null && weekly is! Map) return null;
+  final windows = <(int, int)>[];
+  if (override != null) {
+    for (final s in override.slots) {
+      final a = parseServiceHm(s.start);
+      final b = parseServiceHm(s.end);
+      if (a != null && b != null) windows.add((a, b));
+    }
+  } else if (weekly is Map) {
+    final day = weekly[keys[date.weekday - 1]];
+    if (day is List) {
+      for (final e in day) {
+        if (e is! Map) continue;
+        final a = hm('${e['start'] ?? ''}');
+        final b = hm('${e['end'] ?? ''}');
+        if (a != null && b != null && b > a) windows.add((a, b));
+      }
+    }
+  }
+  final out = <String>[];
+  for (final (start, end) in windows) {
+    for (var c = start; c + 60 <= end; c += 60) {
+      out.add(label(c));
+    }
+  }
+  return out;
+}
+
+/// "10:00 AM" → {"start": "10:00", "end": "12:00"} using [hours] length.
+Map<String, String> mkTimeSlot24h(String label, {int hours = 2}) {
+  final match = RegExp(r'(\d{1,2}):(\d{2})\s*([AP]M)', caseSensitive: false)
+      .firstMatch(label.trim());
+  var hour = 10;
+  var minute = 0;
+  if (match != null) {
+    hour = int.tryParse(match.group(1) ?? '10') ?? 10;
+    minute = int.tryParse(match.group(2) ?? '0') ?? 0;
+    final suffix = (match.group(3) ?? 'AM').toUpperCase();
+    if (suffix == 'PM' && hour < 12) hour += 12;
+    if (suffix == 'AM' && hour == 12) hour = 0;
+  }
+  String fmt(int h, int m) =>
+      '${h.toString().padLeft(2, '0')}:${m.toString().padLeft(2, '0')}';
+  return {'start': fmt(hour, minute), 'end': fmt((hour + hours) % 24, minute)};
 }
