@@ -474,7 +474,29 @@ class _VisitorMarketplaceHomePageState
     // The Products and Services frames leave the hero empty under the search
     // bar (same height as the other tabs' banners).
     final Widget? heroBanner = switch (_homeTab) {
-      MkHomeTab.products || MkHomeTab.services => const SizedBox(height: 197),
+      MkHomeTab.products => MkIllustratedBanner(
+          title: 'Discover Your Next Favourite',
+          body: 'Shop unique finds, trending products and creator collections.',
+          image: 'assets/store/marketplace/home/hero_products.webp',
+          imageWidth: 202,
+          imageHeight: 202,
+          imageRight: 10,
+          textTop: 25,
+          textWidth: 190,
+          onExplore: () => _selectHomeTab(MkHomeTab.products),
+        ),
+      MkHomeTab.services => MkIllustratedBanner(
+          title: 'Services That Make Life Easier',
+          body:
+              'From home care to personal services, find the right expert for every need.',
+          image: 'assets/store/marketplace/home/hero_services.webp',
+          imageWidth: 233.3,
+          imageHeight: 136,
+          imageRight: 16.4,
+          textBottom: 29,
+          textWidth: 190,
+          onExplore: () => _selectHomeTab(MkHomeTab.services),
+        ),
       MkHomeTab.people => MkPeopleHeroBanner(
           creators: mkCreatorsFromCatalog(store.products, store.services)
               .where((c) => c.avatarUrl.isNotEmpty)
@@ -526,6 +548,7 @@ class _VisitorMarketplaceHomePageState
             onSelected: (i) => _selectTopCategory(i, catalogCategories),
             onSubCategoryTap: (sub) =>
                 openStoreSearch(context, query: sub.label),
+            onShowAll: (cat) => openStoreSearch(context, category: cat.label),
           ),
           const SizedBox(height: 34),
           MkDealsAndOffers(

@@ -12,7 +12,9 @@ import '../store_models.dart';
 import '../store_order_tracking_page.dart';
 import 'marketplace_creator_page.dart';
 import 'marketplace_detail_widgets.dart';
+import 'marketplace_detail_cards.dart';
 import 'marketplace_figma_home.dart';
+import 'marketplace_order_actions.dart';
 import 'store_money.dart';
 import 'store_shared_widgets.dart';
 
@@ -101,7 +103,21 @@ Widget _tag(String label, {bool outlined = false}) => Container(
         border: outlined ? Border.all(color: MkDetail.grey) : null,
       ),
       child: Text(label,
-          style: GoogleFonts.roboto(fontSize: 13, color: MkColors.ink)),
+          style: GoogleFonts.notoSans(fontSize: 13, color: MkColors.ink)),
+    );
+
+/// Figma "My orders": blue Product / Service pill beside the status.
+Widget _typePill(String label) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xFFDCE8FB),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(label,
+          style: GoogleFonts.notoSans(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: const Color(0xFF2563C9))),
     );
 
 Widget _statusPill(String raw) {
@@ -111,7 +127,7 @@ Widget _statusPill(String raw) {
     decoration:
         BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(8)),
     child: Text(TrackingOrder.prettyStatus(raw),
-        style: GoogleFonts.roboto(
+        style: GoogleFonts.notoSans(
             fontSize: 13, fontWeight: FontWeight.w500, color: c.fg)),
   );
 }
@@ -149,7 +165,7 @@ Widget _infoLine(IconData icon, String text) => Padding(
             child: Text(text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.roboto(fontSize: 14, color: MkColors.ink)),
+                style: GoogleFonts.notoSans(fontSize: 14, color: MkColors.ink)),
           ),
         ],
       ),
@@ -230,7 +246,7 @@ class _MkMyOrdersPageState extends State<MkMyOrdersPage> {
                         children: [
                           Expanded(
                             child: Container(
-                              height: 52,
+                              height: 40,
                               padding:
                                   const EdgeInsets.symmetric(horizontal: 16),
                               decoration: BoxDecoration(
@@ -249,7 +265,7 @@ class _MkMyOrdersPageState extends State<MkMyOrdersPage> {
                                     child: TextField(
                                       onChanged: (v) =>
                                           setState(() => _query = v.trim()),
-                                      style: GoogleFonts.roboto(fontSize: 14),
+                                      style: GoogleFonts.notoSans(fontSize: 14),
                                       decoration: InputDecoration(
                                         isDense: true,
                                         filled: false,
@@ -257,7 +273,7 @@ class _MkMyOrdersPageState extends State<MkMyOrdersPage> {
                                         enabledBorder: InputBorder.none,
                                         focusedBorder: InputBorder.none,
                                         hintText: 'Search...',
-                                        hintStyle: GoogleFonts.roboto(
+                                        hintStyle: GoogleFonts.notoSans(
                                             fontSize: 14,
                                             color: MkDetail.text2),
                                       ),
@@ -273,7 +289,7 @@ class _MkMyOrdersPageState extends State<MkMyOrdersPage> {
                                 setState(() => _newestFirst = !_newestFirst),
                             child: Container(
                               width: 52,
-                              height: 52,
+                              height: 40,
                               decoration: BoxDecoration(
                                 color: Colors.white,
                                 borderRadius: BorderRadius.circular(8),
@@ -385,13 +401,13 @@ class _OrderCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text('Order ID #${_shortId(order.id)}',
-                          style: GoogleFonts.roboto(
+                          style: GoogleFonts.notoSans(
                               fontSize: 18,
                               fontWeight: FontWeight.w500,
                               color: MkColors.ink)),
                     ),
                     Text(formatStoreMoney(order.amount),
-                        style: GoogleFonts.roboto(
+                        style: GoogleFonts.notoSans(
                             fontSize: 16,
                             fontWeight: FontWeight.w500,
                             color: MkColors.ink)),
@@ -407,7 +423,7 @@ class _OrderCard extends StatelessWidget {
                         : '$itemCount Product${itemCount == 1 ? '' : 's'}',
                   ].join('  •  '),
                   style:
-                      GoogleFonts.roboto(fontSize: 12, color: MkDetail.text2),
+                      GoogleFonts.notoSans(fontSize: 12, color: MkDetail.text2),
                 ),
               ],
             ),
@@ -418,7 +434,7 @@ class _OrderCard extends StatelessWidget {
             onPressed: () => _details(context),
             style: TextButton.styleFrom(foregroundColor: MkColors.brand),
             child: Text('View Details',
-                style: GoogleFonts.roboto(
+                style: GoogleFonts.notoSans(
                     fontSize: 16, fontWeight: FontWeight.w500)),
           ),
         ],
@@ -438,46 +454,130 @@ class _OrderPartCard extends StatefulWidget {
 }
 
 class _OrderPartCardState extends State<_OrderPartCard> {
-  bool _cancelling = false;
-
   TrackingOrder get o => widget.order;
 
-  Future<void> _cancel() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title:
-            Text(o.isService ? 'Cancel this booking?' : 'Cancel this order?'),
-        content: const Text('This cannot be undone.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(d).pop(false),
-              child: const Text('Keep')),
-          FilledButton(
-              onPressed: () => Navigator.of(d).pop(true),
-              child: const Text('Cancel it')),
-        ],
+  void _open(Widget page) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+  List<Widget> _actions(BuildContext context) {
+    final track = MkPrimaryButton(
+      label: 'Track order',
+      onTap: () => _open(MkTrackOrderPage(order: o)),
+    );
+    if (widget.compact) return [track];
+    final rate = GestureDetector(
+      onTap: () => _open(MkRatePage(order: o)),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF1F5F5),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                  o.isService ? 'Rate their Services' : 'Rate this Product',
+                  style: mkSegoe(13, weight: FontWeight.w500)),
+            ),
+            const MkStars(rating: 0, size: 24),
+          ],
+        ),
       ),
     );
-    if (ok != true || !mounted) return;
-    setState(() => _cancelling = true);
-    try {
-      if (o.isService) {
-        await StoreMockState.instance.cancelBuyerBooking(o.id);
-      } else {
-        await StoreMockState.instance.cancelBuyerOrder(o.id);
-      }
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Cancelled')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Could not cancel: $e')));
-    } finally {
-      if (mounted) setState(() => _cancelling = false);
+    if (_isDone(o)) {
+      if (o.isService) return [rate];
+      return [
+        GestureDetector(
+          onTap: () => _open(MkTrackOrderPage(order: o)),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              gradient: const LinearGradient(
+                  colors: [Color(0xFFDDF5DF), Color(0xFFEFFAF0)]),
+            ),
+            child: Row(
+              children: [
+                const Icon(LucideIcons.truck,
+                    size: 22, color: Color(0xFF128A3E)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(TrackingOrder.prettyStatus(o.rawStatus),
+                      style: mkSegoe(14, color: const Color(0xFF128A3E))),
+                ),
+                Text('Track Order', style: mkSegoe(16)),
+                const Icon(LucideIcons.chevronRight, size: 20),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          height: 54,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0xFFC9CCD6)),
+          ),
+          child: Row(
+            children: [
+              for (final (i, a) in [
+                (MkOrderAction.returnItem, LucideIcons.rotateCcw, 'Return'),
+                (MkOrderAction.replace, LucideIcons.arrowRightLeft, 'Replace'),
+              ].indexed) ...[
+                if (i > 0)
+                  const VerticalDivider(
+                      width: 1,
+                      indent: 10,
+                      endIndent: 10,
+                      color: Color(0xFFC9CCD6)),
+                Expanded(
+                  child: InkWell(
+                    onTap: () =>
+                        _open(MkOrderActionPage(order: o, action: a.$1)),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(a.$2, size: 20, color: MkColors.brand),
+                        const SizedBox(width: 8),
+                        Text(a.$3, style: mkSegoe(16, color: MkColors.brand)),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        rate,
+      ];
     }
+    final cancel = _canCancel(o)
+        ? MkPrimaryButton(
+            label: 'Cancel',
+            outlined: true,
+            onTap: () => _open(
+                MkOrderActionPage(order: o, action: MkOrderAction.cancel)),
+          )
+        : null;
+    final primary = o.isService && _canCancel(o)
+        ? MkPrimaryButton(
+            label: 'Reschedule',
+            onTap: () => _open(MkReschedulePage(order: o)),
+          )
+        : track;
+    return [
+      Row(
+        children: [
+          Expanded(child: primary),
+          if (cancel != null) ...[
+            const SizedBox(width: 10),
+            Expanded(child: cancel),
+          ],
+        ],
+      ),
+    ];
   }
 
   @override
@@ -500,12 +600,10 @@ class _OrderPartCardState extends State<_OrderPartCard> {
         children: [
           Row(
             children: [
-              _tag(o.isService ? 'Service' : 'Product', outlined: true),
-              if (pin != null) ...[
-                const SizedBox(width: 8),
-                _tag('Pin: $pin', outlined: true),
-              ],
+              if (pin != null) _tag('Pin: $pin', outlined: true),
               const Spacer(),
+              _typePill(o.isService ? 'Service' : 'Product'),
+              const SizedBox(width: 8),
               _statusPill(o.rawStatus.isEmpty ? o.status : o.rawStatus),
             ],
           ),
@@ -519,7 +617,7 @@ class _OrderPartCardState extends State<_OrderPartCard> {
                     style:
                         const TextStyle(decoration: TextDecoration.underline)),
               ]),
-              style: GoogleFonts.roboto(fontSize: 12, color: MkDetail.grey),
+              style: GoogleFonts.notoSans(fontSize: 12, color: MkDetail.grey),
             ),
           ],
           const SizedBox(height: 10),
@@ -538,7 +636,7 @@ class _OrderPartCardState extends State<_OrderPartCard> {
                     Text(o.isService ? o.title : (first?.title ?? o.title),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.roboto(
+                        style: GoogleFonts.notoSans(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                             color: MkColors.ink)),
@@ -560,7 +658,7 @@ class _OrderPartCardState extends State<_OrderPartCard> {
                     if (!widget.compact && !o.isService && first != null) ...[
                       const SizedBox(height: 6),
                       Text(formatStoreMoney(first.price * first.quantity),
-                          style: GoogleFonts.roboto(
+                          style: GoogleFonts.notoSans(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                               color: MkColors.ink)),
@@ -580,59 +678,7 @@ class _OrderPartCardState extends State<_OrderPartCard> {
           if (o.address.trim().isNotEmpty)
             _infoLine(LucideIcons.mapPin, o.address.replaceAll('\n', ', ')),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: MkPrimaryButton(
-                  label: 'Track order',
-                  onTap: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                        builder: (_) => MkTrackOrderPage(order: o)),
-                  ),
-                ),
-              ),
-              if (!widget.compact && _canCancel(o)) ...[
-                const SizedBox(width: 10),
-                Expanded(
-                  child: MkPrimaryButton(
-                    label: 'Cancel',
-                    outlined: true,
-                    busy: _cancelling,
-                    onTap: _cancel,
-                  ),
-                ),
-              ],
-            ],
-          ),
-          if (!widget.compact && _isDone(o)) ...[
-            const SizedBox(height: 12),
-            GestureDetector(
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => MkRatePage(order: o))),
-              child: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: MkDetail.pageBg,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                          o.isService
-                              ? 'Rate their Services'
-                              : 'Rate this Product',
-                          style: GoogleFonts.roboto(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w500,
-                              color: MkColors.ink)),
-                    ),
-                    const MkStars(rating: 0, size: 24),
-                  ],
-                ),
-              ),
-            ),
-          ],
+          ..._actions(context),
         ],
       ),
     );
@@ -676,23 +722,24 @@ class MkOrderDetailsPage extends StatelessWidget {
         0;
     final linesTotal =
         order.lines.fold<double>(0, (s, l) => s + l.price * l.quantity);
-    Padding row(String a, String b, {Color? color, bool bold = false}) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(a,
-                        style: GoogleFonts.roboto(
-                            fontSize: 14, color: color ?? MkDetail.text2)),
-                  ),
-                  Text(b,
-                      style: GoogleFonts.roboto(
-                          fontSize: 14,
-                          fontWeight: bold ? FontWeight.w600 : FontWeight.w500,
-                          color: color ?? MkColors.ink)),
-                ],
+    Padding row(String a, String b, {Color? color, bool bold = false}) =>
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(a,
+                    style: GoogleFonts.notoSans(
+                        fontSize: 14, color: color ?? MkDetail.text2)),
               ),
-            );
+              Text(b,
+                  style: GoogleFonts.notoSans(
+                      fontSize: 14,
+                      fontWeight: bold ? FontWeight.w600 : FontWeight.w500,
+                      color: color ?? MkColors.ink)),
+            ],
+          ),
+        );
     return Scaffold(
       backgroundColor: MkDetail.pageBg,
       body: Column(
@@ -710,8 +757,8 @@ class MkOrderDetailsPage extends StatelessWidget {
                       if (placed != null)
                         'Placed on ${DateFormat('d MMM, yyyy').format(placed)}',
                     ].join('  •  '),
-                    style:
-                        GoogleFonts.roboto(fontSize: 12, color: MkDetail.text2),
+                    style: GoogleFonts.notoSans(
+                        fontSize: 12, color: MkDetail.text2),
                   ),
                 ),
               ],
@@ -724,22 +771,6 @@ class MkOrderDetailsPage extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(
                     16, 16, 16, MediaQuery.of(context).padding.bottom + 24),
                 children: [
-                  Row(
-                    children: [
-                      Icon(
-                          order.isService
-                              ? LucideIcons.wrench
-                              : LucideIcons.shoppingBag,
-                          size: 24),
-                      const SizedBox(width: 6),
-                      Text(order.isService ? 'Service' : 'Products',
-                          style: GoogleFonts.sourceSans3(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w600,
-                              color: MkColors.ink)),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: _card(),
@@ -771,7 +802,7 @@ class MkOrderDetailsPage extends StatelessWidget {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text('Need help with this order?',
-                                style: GoogleFonts.roboto(
+                                style: GoogleFonts.notoSans(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w500,
                                     color: MkColors.ink)),
@@ -797,11 +828,11 @@ class MkOrderDetailsPage extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Text('Order ID',
-                                    style: GoogleFonts.roboto(
+                                    style: GoogleFonts.notoSans(
                                         fontSize: 14, color: MkDetail.text2)),
                               ),
                               Text('#${_shortId(order.id)}',
-                                  style: GoogleFonts.roboto(
+                                  style: GoogleFonts.notoSans(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w500)),
                               const SizedBox(width: 6),
@@ -846,12 +877,12 @@ class MkOrderDetailsPage extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Text('Total Paid',
-                                    style: GoogleFonts.roboto(
+                                    style: GoogleFonts.notoSans(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w500)),
                               ),
                               Text(formatStoreMoney(order.amount),
-                                  style: GoogleFonts.roboto(
+                                  style: GoogleFonts.notoSans(
                                       fontSize: 20,
                                       fontWeight: FontWeight.w600,
                                       color: MkColors.brand)),
@@ -869,7 +900,7 @@ class MkOrderDetailsPage extends StatelessWidget {
                               foregroundColor: MkDetail.grey,
                             ),
                             child: Text('Download Receipt',
-                                style: GoogleFonts.roboto(
+                                style: GoogleFonts.notoSans(
                                     fontSize: 16, fontWeight: FontWeight.w500)),
                           ),
                         ),
@@ -932,7 +963,7 @@ class MkTrackOrderPage extends StatelessWidget {
                                           decoration:
                                               TextDecoration.underline)),
                                 ]),
-                                style: GoogleFonts.roboto(
+                                style: GoogleFonts.notoSans(
                                     fontSize: 12, color: MkDetail.grey),
                               ),
                             const SizedBox(height: 4),
@@ -940,7 +971,7 @@ class MkTrackOrderPage extends StatelessWidget {
                                 order.isService
                                     ? order.title
                                     : (first?.title ?? order.title),
-                                style: GoogleFonts.roboto(
+                                style: GoogleFonts.notoSans(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w500,
                                     color: MkColors.ink)),
@@ -964,7 +995,7 @@ class MkTrackOrderPage extends StatelessWidget {
                             const SizedBox(width: 10),
                             Text(
                                 'This ${order.isService ? 'booking' : 'order'} was cancelled',
-                                style: GoogleFonts.roboto(fontSize: 16)),
+                                style: GoogleFonts.notoSans(fontSize: 16)),
                           ],
                         )
                       : Column(
@@ -1066,14 +1097,14 @@ class _TimelineRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title,
-                      style: GoogleFonts.roboto(
+                      style: GoogleFonts.notoSans(
                           fontSize: 16,
                           fontWeight:
                               current ? FontWeight.w600 : FontWeight.w400,
                           color: MkColors.ink)),
                   const SizedBox(height: 4),
                   Text(subtitle,
-                      style: GoogleFonts.roboto(
+                      style: GoogleFonts.notoSans(
                           fontSize: 12, color: MkDetail.grey2)),
                 ],
               ),
@@ -1135,14 +1166,14 @@ class _MkRatePageState extends State<MkRatePage> {
           child: Text.rich(TextSpan(children: [
             TextSpan(
                 text: t,
-                style: GoogleFonts.sourceSans3(
+                style: GoogleFonts.notoSans(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: MkColors.ink)),
             if (optional)
               TextSpan(
                   text: ' (optional)',
-                  style: GoogleFonts.sourceSans3(
+                  style: GoogleFonts.notoSans(
                       fontSize: 18, color: MkDetail.text2)),
           ])),
         );
@@ -1192,10 +1223,10 @@ class _MkRatePageState extends State<MkRatePage> {
                           children: [
                             if (seller.isNotEmpty)
                               Text('by $seller',
-                                  style: GoogleFonts.roboto(
+                                  style: GoogleFonts.notoSans(
                                       fontSize: 12, color: MkDetail.grey)),
                             Text(o.title,
-                                style: GoogleFonts.roboto(
+                                style: GoogleFonts.notoSans(
                                     fontSize: 14, fontWeight: FontWeight.w500)),
                           ],
                         ),
@@ -1214,7 +1245,7 @@ class _MkRatePageState extends State<MkRatePage> {
                         if (o.isService) ...[
                           Text(
                               '${rateTargets[i].title}  ·  Qty ${rateTargets[i].quantity}',
-                              style: GoogleFonts.roboto(fontSize: 14)),
+                              style: GoogleFonts.notoSans(fontSize: 14)),
                           const Divider(height: 24),
                         ],
                         starRow(i),
@@ -1252,7 +1283,7 @@ class _MkRatePageState extends State<MkRatePage> {
                               ),
                             ),
                             child: Text(c,
-                                style: GoogleFonts.roboto(
+                                style: GoogleFonts.notoSans(
                                     fontSize: 14,
                                     color: _good.contains(c)
                                         ? MkColors.brand
@@ -1264,13 +1295,17 @@ class _MkRatePageState extends State<MkRatePage> {
                 ),
                 title('Write a review', optional: true),
                 Container(
-                  decoration: _card(),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFC9CCD6)),
+                  ),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: TextField(
                     controller: _review,
                     maxLines: 5,
                     maxLength: 500,
-                    style: GoogleFonts.roboto(fontSize: 14),
+                    style: GoogleFonts.notoSans(fontSize: 14),
                     decoration: InputDecoration(
                       filled: false,
                       border: InputBorder.none,
@@ -1278,7 +1313,7 @@ class _MkRatePageState extends State<MkRatePage> {
                       focusedBorder: InputBorder.none,
                       hintText:
                           'Tell others what you liked or what could be better',
-                      hintStyle: GoogleFonts.roboto(
+                      hintStyle: GoogleFonts.notoSans(
                           fontSize: 14, color: MkDetail.grey2),
                     ),
                   ),
@@ -1297,7 +1332,7 @@ class _MkRatePageState extends State<MkRatePage> {
                       Expanded(
                         child: Text(
                           "Ratings can't be submitted yet — reviews are coming to bSmart soon.",
-                          style: GoogleFonts.roboto(fontSize: 13),
+                          style: GoogleFonts.notoSans(fontSize: 13),
                         ),
                       ),
                     ],

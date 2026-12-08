@@ -4,7 +4,8 @@ import 'dart:collection';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
+import 'package:get_thumbnail_video/video_thumbnail.dart';
+import 'package:get_thumbnail_video/index.dart';
 
 import '../../features/reel_timeline/reel_timeline_models.dart';
 
@@ -926,14 +927,18 @@ class _ClipThumbStripState extends State<_ClipThumbStrip> {
                   ? startMs + (durMs / 3).round()
                   : startMs + ((durMs * 2) / 3).round())
           : startMs + ((durMs / nextCount) * i).round();
-      futures.add(
-        VideoThumbnail.thumbnailData(
-          video: widget.clip.path,
-          imageFormat: ImageFormat.JPEG,
-          quality: 60,
-          timeMs: timeMs,
-        ),
-      );
+      futures.add(() async {
+        try {
+          return await VideoThumbnail.thumbnailData(
+            video: widget.clip.path,
+            imageFormat: ImageFormat.JPEG,
+            quality: 60,
+            timeMs: timeMs,
+          );
+        } catch (_) {
+          return null;
+        }
+      }());
     }
     final frames = await Future.wait(futures);
     if (!mounted) return;

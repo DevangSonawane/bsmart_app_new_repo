@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:video_player/video_player.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
+import 'package:get_thumbnail_video/video_thumbnail.dart';
+import 'package:get_thumbnail_video/index.dart';
 
 import '../api/promote_reels_api.dart';
 import '../api/upload_api.dart';
@@ -179,13 +180,18 @@ class _PromoteComposerScreenState extends State<PromoteComposerScreen> {
     for (var i = 0; i < frameCount; i++) {
       final timeMs =
           totalMs > 0 ? ((totalMs * i) / (frameCount - 1)).round() : (i * 750);
-      final bytes = await VideoThumbnail.thumbnailData(
-        video: path,
-        imageFormat: ImageFormat.JPEG,
-        maxWidth: 360,
-        quality: 78,
-        timeMs: timeMs,
-      );
+      Uint8List? bytes;
+      try {
+        bytes = await VideoThumbnail.thumbnailData(
+          video: path,
+          imageFormat: ImageFormat.JPEG,
+          maxWidth: 360,
+          quality: 78,
+          timeMs: timeMs,
+        );
+      } catch (e) {
+        debugPrint('Thumbnail frame failed at ${timeMs}ms: $e');
+      }
       frames.add(bytes);
     }
     return frames;

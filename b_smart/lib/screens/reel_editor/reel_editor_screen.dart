@@ -7,7 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
+import 'package:get_thumbnail_video/video_thumbnail.dart';
+import 'package:get_thumbnail_video/index.dart';
 
 import '../../features/reel_timeline/reel_timeline_models.dart';
 import '../../models/media_model.dart' as app_models;
@@ -2632,12 +2633,17 @@ class _FilterChipThumbState extends State<_FilterChipThumb> {
     if (_forPath == widget.clip.path && _thumb != null) return;
     _forPath = widget.clip.path;
     _thumb = null;
-    final data = await VideoThumbnail.thumbnailData(
-      video: widget.clip.path,
-      imageFormat: ImageFormat.JPEG,
-      quality: 60,
-      timeMs: 0,
-    );
+    Uint8List? data;
+    try {
+      data = await VideoThumbnail.thumbnailData(
+        video: widget.clip.path,
+        imageFormat: ImageFormat.JPEG,
+        quality: 60,
+        timeMs: 0,
+      );
+    } catch (_) {
+      data = null;
+    }
     if (!mounted) return;
     if (_forPath != widget.clip.path) return;
     setState(() => _thumb = data);

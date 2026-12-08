@@ -134,7 +134,7 @@ const mkServicePanels = <MkCategoryPanel>[
   ),
 ];
 
-TextStyle _heading() => GoogleFonts.sourceSans3(
+TextStyle _heading() => GoogleFonts.notoSans(
       fontSize: 20,
       fontWeight: FontWeight.w600,
       color: MkColors.ink,
@@ -148,7 +148,7 @@ Widget _seeAll(VoidCallback onTap) => GestureDetector(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Text(
           'See All',
-          style: GoogleFonts.roboto(
+          style: GoogleFonts.notoSans(
             fontSize: 14,
             fontWeight: FontWeight.w600,
             color: const Color(0xFFFA3F5E),
@@ -220,7 +220,7 @@ class MkCategoryPanelRow extends StatelessWidget {
                         ),
                         child: Text(
                           'Up to 40% OFF on',
-                          style: GoogleFonts.sourceSans3(
+                          style: GoogleFonts.notoSans(
                               fontSize: 12, color: const Color(0xFF272B36)),
                         ),
                       ),
@@ -238,7 +238,7 @@ class MkCategoryPanelRow extends StatelessWidget {
                       ),
                       Text(
                         panel.kind,
-                        style: GoogleFonts.sourceSans3(
+                        style: GoogleFonts.notoSans(
                             fontSize: 14, color: MkColors.ink),
                       ),
                     ],
@@ -429,7 +429,7 @@ class _StoryTile extends StatelessWidget {
                   ),
                   child: Text(
                     '${mkCompactCount(reel.views)} Views',
-                    style: GoogleFonts.roboto(
+                    style: GoogleFonts.notoSans(
                       fontSize: 8,
                       fontWeight: FontWeight.w500,
                       color: Colors.white,
@@ -459,16 +459,16 @@ class MkCompactGrid extends StatelessWidget {
     for (var i = 0; i < items.length; i += 2) {
       if (i > 0) rows.add(const SizedBox(height: 16));
       rows.add(Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child:
-                MkCompactProductCard(item: items[i], ownerUserId: ownerUserId),
+                MkProductCard(item: items[i], ownerUserId: ownerUserId),
           ),
           const SizedBox(width: 16),
           Expanded(
             child: i + 1 < items.length
-                ? MkCompactProductCard(
-                    item: items[i + 1], ownerUserId: ownerUserId)
+                ? MkProductCard(item: items[i + 1], ownerUserId: ownerUserId)
                 : const SizedBox.shrink(),
           ),
         ],

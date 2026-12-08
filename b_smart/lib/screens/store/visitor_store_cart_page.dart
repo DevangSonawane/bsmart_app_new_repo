@@ -5,6 +5,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -14,6 +15,7 @@ import '../../services/wallet_service.dart';
 import 'service_cart_state.dart';
 import 'shared/marketplace_availability_picker.dart';
 import 'shared/marketplace_creator_page.dart';
+import 'shared/marketplace_detail_cards.dart';
 import 'shared/marketplace_detail_widgets.dart';
 import 'shared/marketplace_figma_home.dart';
 import 'shared/store_money.dart';
@@ -408,31 +410,30 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
                     }
                   }),
                   child: Container(
-                    height: 42,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(color: MkDetail.line),
+                      borderRadius: BorderRadius.circular(8),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x33000000), blurRadius: 5)
+                      ],
                     ),
                     child: Row(
                       children: [
+                        Expanded(
+                          child: Text(
+                              '$_selectedCount Item${_selectedCount == 1 ? '' : 's'} Selected',
+                              style: mkSegoe(14, color: MkColors.ink)),
+                        ),
                         _Check(value: allKeysSelected),
-                        const SizedBox(width: 10),
-                        Text(
-                            '$_selectedCount Selected Item${_selectedCount == 1 ? '' : 's'}',
-                            style: GoogleFonts.roboto(
-                                fontSize: 14, color: MkColors.ink)),
                       ],
                     ),
                   ),
                 ),
               ),
               if (products.isNotEmpty) ...[
-                _SectionTitle(
-                    icon: LucideIcons.shoppingBag,
-                    title: 'Products',
-                    count: products.length),
+                const SizedBox(height: 16),
                 for (final line in products)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -448,10 +449,7 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
                   ),
               ],
               if (services.isNotEmpty) ...[
-                _SectionTitle(
-                    icon: LucideIcons.wrench,
-                    title: 'Services',
-                    count: services.length),
+                if (products.isEmpty) const SizedBox(height: 16),
                 for (final line in services)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -515,7 +513,7 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
                           decoration: TextDecoration.underline),
                     ),
                   ]),
-                  style: GoogleFonts.roboto(
+                  style: GoogleFonts.notoSans(
                       fontSize: 14, color: MkDetail.text2, height: 1.55),
                 ),
               ),
@@ -525,7 +523,7 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
                   child: Text(
                     'Products are paid first; your selected services stay in the cart to book next.',
                     style:
-                        GoogleFonts.roboto(fontSize: 12, color: MkDetail.grey),
+                        GoogleFonts.notoSans(fontSize: 12, color: MkDetail.grey),
                   ),
                 ),
               const SizedBox(height: 24),
@@ -610,8 +608,11 @@ class _CartHeader extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: MkColors.brand, width: 1.5),
                 ),
-                child: const Icon(LucideIcons.chevronLeft,
-                    size: 20, color: MkColors.brand),
+                alignment: Alignment.center,
+                child: SvgPicture.asset(
+                    'assets/store/marketplace/header/back.svg',
+                    width: 20,
+                    height: 20),
               ),
             ),
             const SizedBox(width: 10),
@@ -620,14 +621,9 @@ class _CartHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('My Cart',
-                    style: GoogleFonts.sourceSans3(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: MkColors.ink)),
+                Text('My Cart', style: mkSegoe(20, weight: FontWeight.w600)),
                 Text(subtitle,
-                    style: GoogleFonts.roboto(
-                        fontSize: 12, color: MkDetail.text2)),
+                    style: mkSegoe(12, color: const Color(0xFF555964))),
               ],
             ),
           ),
@@ -658,123 +654,73 @@ class _Check extends StatelessWidget {
       );
 }
 
-class _SectionTitle extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final int count;
-  const _SectionTitle(
-      {required this.icon, required this.title, required this.count});
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 16),
-        child: Row(
-          children: [
-            Icon(icon, size: 24, color: MkColors.ink),
-            const SizedBox(width: 6),
-            Text.rich(TextSpan(children: [
-              TextSpan(
-                  text: title,
-                  style: GoogleFonts.sourceSans3(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: MkColors.ink)),
-              TextSpan(
-                  text: ' ($count)',
-                  style: GoogleFonts.sourceSans3(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: MkDetail.text2)),
-            ])),
-          ],
-        ),
-      );
-}
-
 BoxDecoration _cardDeco() => BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(16),
-      boxShadow: const [
-        BoxShadow(color: MkColors.shadow, blurRadius: 10, offset: Offset(0, 4)),
-      ],
+      boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 5)],
     );
 
-Widget _grayTag(String label) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE3E7EF),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(label,
-          style: GoogleFonts.roboto(fontSize: 12, color: MkColors.ink)),
-    );
-
-Widget _sellerLine(StoreMockCatalogItem item) {
-  final owner = item.raw['user_id'];
-  final name = owner is Map
-      ? '${owner['full_name'] ?? owner['username'] ?? ''}'.trim()
-      : '';
-  if (name.isEmpty) return const SizedBox.shrink();
-  return Text.rich(
-    TextSpan(children: [
-      const TextSpan(text: 'by '),
-      TextSpan(
-          text: name,
-          style: const TextStyle(decoration: TextDecoration.underline)),
-    ]),
-    style: GoogleFonts.roboto(fontSize: 12, color: MkDetail.grey),
-  );
-}
-
-class _Stepper extends StatelessWidget {
+class _RoundStepper extends StatelessWidget {
   final int value;
   final VoidCallback? onMinus;
   final VoidCallback? onPlus;
-  const _Stepper({required this.value, this.onMinus, this.onPlus});
+  const _RoundStepper({required this.value, this.onMinus, this.onPlus});
+
+  Widget _btn(String icon, VoidCallback? onTap, String label) => Semantics(
+        button: true,
+        label: label,
+        enabled: onTap != null,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Opacity(
+            opacity: onTap == null ? 0.35 : 1,
+            child: Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: const Color(0xFF989CAB)),
+              ),
+              child: SvgPicture.asset(
+                  'assets/store/marketplace/detail/$icon.svg',
+                  width: 18,
+                  height: 18,
+                  colorFilter: const ColorFilter.mode(
+                      Colors.black, BlendMode.srcIn)),
+            ),
+          ),
+        ),
+      );
 
   @override
-  Widget build(BuildContext context) => Container(
-        height: 40,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: MkColors.brand),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              onPressed: onMinus,
-              icon: const Icon(LucideIcons.minus, size: 18),
-              color: MkDetail.text2,
-              disabledColor: MkDetail.line,
-            ),
-            Text('$value',
-                style: GoogleFonts.roboto(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: MkColors.ink)),
-            IconButton(
-              onPressed: onPlus,
-              icon: const Icon(LucideIcons.plus, size: 18),
-              color: MkDetail.text2,
-              disabledColor: MkDetail.line,
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _btn('minus', onMinus, 'Decrease quantity'),
+          SizedBox(
+            width: 28,
+            child: Text('$value',
+                textAlign: TextAlign.center, style: mkSegoe(16)),
+          ),
+          _btn('plus', onPlus, 'Increase quantity'),
+        ],
       );
 }
 
-Widget _trashButton(VoidCallback onTap) => GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: MkColors.brand),
+Widget _iconAction(IconData icon, String label, VoidCallback onTap,
+        {Color color = Colors.black}) =>
+    Semantics(
+      button: true,
+      label: label,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 22,
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Icon(icon, size: 22, color: color),
         ),
-        child: const Icon(LucideIcons.trash2, size: 20, color: MkColors.brand),
       ),
     );
 
@@ -795,29 +741,25 @@ class _ProductLineCard extends StatelessWidget {
     final item = line.item;
     final store = StoreMockState.instance;
     final max = store.maxQuantityFor(item, variant: line.variant);
-    final mrp = _VisitorStoreCartPageState._mrpOf(item);
-    final tags = <String>[
-      'Product',
-      ...line.variantLabel
-          .split(RegExp(r'\s*[·,/|]\s*'))
-          .where((t) => t.trim().isNotEmpty),
-    ];
+    final variants = line.variantLabel
+        .split(RegExp(r'\s*[·,/|]\s*'))
+        .where((t) => t.trim().isNotEmpty)
+        .join('  •  ');
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: const EdgeInsets.all(8),
       decoration: _cardDeco(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          MkSellerTagHeader(item: item, tag: 'Product'),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GestureDetector(onTap: onToggle, child: _Check(value: selected)),
-              const SizedBox(width: 10),
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(8),
                 child: SizedBox(
-                  width: 70,
-                  height: 70,
+                  width: 68,
+                  height: 68,
                   child: StoreItemImage(
                     imageUrl: item.imageUrl,
                     icon: item.icon,
@@ -826,69 +768,38 @@ class _ProductLineCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _sellerLine(item),
-                    const SizedBox(height: 6),
                     Text(item.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.roboto(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: MkColors.ink)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [for (final t in tags) _grayTag(t)],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Text(formatStoreMoney(item.price),
-                            style: GoogleFonts.roboto(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w600,
-                                color: MkColors.ink)),
-                        if (mrp > 0) ...[
-                          const SizedBox(width: 4),
-                          Text(formatStoreMoney(mrp),
-                              style: GoogleFonts.roboto(
-                                  fontSize: 12,
-                                  color: MkDetail.grey,
-                                  decoration: TextDecoration.lineThrough)),
-                        ],
-                      ],
-                    ),
+                        style: mkSegoe(16, weight: FontWeight.w600)),
+                    if (variants.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(variants,
+                          style: mkSegoe(12, color: const Color(0xFF555964))),
+                    ],
+                    const SizedBox(height: 4),
+                    Text('${formatStoreMoney(item.price)} × ${line.quantity}',
+                        style: mkSegoe(14, color: const Color(0xFF272B36))),
                   ],
                 ),
+              ),
+              Semantics(
+                checked: selected,
+                label: 'Select ${item.title}',
+                child: GestureDetector(
+                    onTap: onToggle, child: _Check(value: selected)),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: MkDetail.line),
           const SizedBox(height: 8),
           Row(
             children: [
-              GestureDetector(
-                onTap: onSaveForLater,
-                child: Row(
-                  children: [
-                    const Icon(LucideIcons.heart,
-                        size: 18, color: MkColors.ink),
-                    const SizedBox(width: 8),
-                    Text('Save for later',
-                        style: GoogleFonts.roboto(
-                            fontSize: 14, color: MkColors.ink)),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              _Stepper(
+              _RoundStepper(
                 value: line.quantity,
                 onMinus: line.quantity <= 1
                     ? null
@@ -899,9 +810,14 @@ class _ProductLineCard extends StatelessWidget {
                     : () => store.setCartQuantity(item, line.quantity + 1,
                         variant: line.variant),
               ),
-              const SizedBox(width: 10),
-              _trashButton(
-                  () => store.removeFromCart(item.id, variant: line.variant)),
+              const SizedBox(width: 12),
+              _iconAction(LucideIcons.heart, 'Save for later', onSaveForLater),
+              _iconAction(LucideIcons.trash2, 'Remove',
+                  () => store.removeFromCart(item.id, variant: line.variant),
+                  color: MkColors.brand),
+              const Spacer(),
+              Text(formatStoreMoney(line.total),
+                  style: mkSegoe(20, weight: FontWeight.w600)),
             ],
           ),
         ],
@@ -951,24 +867,54 @@ class _ServiceLineCard extends StatelessWidget {
     final slotLabel = [
       if (date != null) DateFormat('EEE, d MMM').format(date),
       if (slot is Map && slot['start'] != null) '${slot['start']}',
-    ].join(' · ');
+    ].join('  •  ');
+
+    Widget subRow(String name, int qty, double amount,
+            {required VoidCallback? onMinus,
+            required VoidCallback? onPlus,
+            required VoidCallback onDelete}) =>
+        Container(
+          padding: const EdgeInsets.all(8),
+          margin: const EdgeInsets.only(bottom: 16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F5),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(name, style: mkSegoe(14, color: const Color(0xFF272B36))),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  _RoundStepper(value: qty, onMinus: onMinus, onPlus: onPlus),
+                  const SizedBox(width: 12),
+                  _iconAction(LucideIcons.trash2, 'Remove $name', onDelete,
+                      color: MkColors.brand),
+                  const Spacer(),
+                  Text(formatStoreMoney(amount),
+                      style: mkSegoe(20, weight: FontWeight.w600)),
+                ],
+              ),
+            ],
+          ),
+        );
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(8),
       decoration: _cardDeco(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          MkSellerTagHeader(item: item, tag: 'Service'),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              GestureDetector(onTap: onToggle, child: _Check(value: selected)),
-              const SizedBox(width: 10),
               ClipRRect(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(8),
                 child: SizedBox(
-                  width: 74,
-                  height: 74,
+                  width: 48,
+                  height: 48,
                   child: StoreItemImage(
                     imageUrl: item?.imageUrl ?? '',
                     icon: LucideIcons.briefcaseBusiness,
@@ -977,126 +923,73 @@ class _ServiceLineCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (item != null) _sellerLine(item!),
-                    const SizedBox(height: 6),
                     Text(line.title,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.roboto(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: MkColors.ink)),
-                    const SizedBox(height: 8),
-                    _grayTag('Service'),
+                        style: mkSegoe(16, weight: FontWeight.w600)),
+                    const SizedBox(height: 4),
+                    GestureDetector(
+                      onTap: onChangeAvailability,
+                      child: Text.rich(TextSpan(children: [
+                        TextSpan(
+                            text: slotLabel.isEmpty
+                                ? 'No slot picked'
+                                : slotLabel,
+                            style: mkSegoe(12,
+                                color: const Color(0xFF555964))),
+                        TextSpan(
+                            text: '   Change',
+                            style: mkSegoe(12,
+                                weight: FontWeight.w600,
+                                color: MkColors.brand)),
+                      ])),
+                    ),
                   ],
                 ),
               ),
+              Semantics(
+                checked: selected,
+                label: 'Select ${line.title}',
+                child: GestureDetector(
+                    onTap: onToggle, child: _Check(value: selected)),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          GestureDetector(
-            onTap: onChangeAvailability,
-            child: Row(
-              children: [
-                const Icon(LucideIcons.calendarClock,
-                    size: 18, color: MkColors.brand),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    slotLabel.isEmpty ? 'Set availability' : slotLabel,
-                    style:
-                        GoogleFonts.roboto(fontSize: 14, color: MkColors.ink),
-                  ),
-                ),
-                Text('Change',
-                    style: GoogleFonts.roboto(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: MkColors.brand)),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Divider(height: 1, color: MkDetail.line),
           const SizedBox(height: 16),
           if (selectedSubs.isEmpty)
-            Row(
-              children: [
-                Expanded(
-                  child: Text(formatStoreMoney(line.total.toDouble()),
-                      style: GoogleFonts.roboto(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: MkColors.ink)),
-                ),
-                _trashButton(onRemove),
-              ],
+            subRow(line.title, 1, line.total.toDouble(),
+                onMinus: null, onPlus: null, onDelete: onRemove),
+          for (final s in selectedSubs)
+            subRow(
+              '${s['name']}',
+              int.tryParse('${s['quantity']}') ?? 1,
+              (prices['${s['name']}'] ?? 0) *
+                  (int.tryParse('${s['quantity']}') ?? 1),
+              onMinus: () => onQuantity('${s['name']}',
+                  (int.tryParse('${s['quantity']}') ?? 1) - 1),
+              onPlus: () => onQuantity('${s['name']}',
+                  (int.tryParse('${s['quantity']}') ?? 1) + 1),
+              onDelete: () => onQuantity('${s['name']}', 0),
             ),
-          for (final s in selectedSubs) ...[
-            Container(
-              padding: const EdgeInsets.all(8),
-              margin: const EdgeInsets.only(bottom: 16),
-              decoration: BoxDecoration(
-                color: MkDetail.pageBg,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text('${s['name']}',
-                            style: GoogleFonts.roboto(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: MkColors.ink)),
-                      ),
-                      Text(
-                          formatStoreMoney((prices['${s['name']}'] ?? 0) *
-                              (int.tryParse('${s['quantity']}') ?? 1)),
-                          style: GoogleFonts.roboto(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: MkColors.ink)),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      _Stepper(
-                        value: int.tryParse('${s['quantity']}') ?? 1,
-                        onMinus: () => onQuantity('${s['name']}',
-                            (int.tryParse('${s['quantity']}') ?? 1) - 1),
-                        onPlus: () => onQuantity('${s['name']}',
-                            (int.tryParse('${s['quantity']}') ?? 1) + 1),
-                      ),
-                      const Spacer(),
-                      _trashButton(() => onQuantity('${s['name']}', 0)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
           if (item != null)
-            GestureDetector(
-              onTap: onAddMore,
-              child: Row(
-                children: [
-                  const Icon(LucideIcons.plus, size: 20, color: MkColors.brand),
-                  const SizedBox(width: 8),
-                  Text('Add more',
-                      style: GoogleFonts.roboto(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: MkColors.brand)),
-                ],
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: onAddMore,
+                style: TextButton.styleFrom(
+                    foregroundColor: MkColors.brand,
+                    padding: const EdgeInsets.symmetric(horizontal: 4)),
+                icon: SvgPicture.asset(
+                    'assets/store/marketplace/detail/plus_brand.svg',
+                    width: 20,
+                    height: 20),
+                label: Text('Add more',
+                    style: mkSegoe(16, color: MkColors.brand)),
               ),
             ),
         ],
@@ -1114,46 +1007,30 @@ class _CoinsEntry extends StatelessWidget {
   Widget build(BuildContext context) => GestureDetector(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: MkColors.brand),
-          ),
+          padding: const EdgeInsets.all(12),
+          decoration: _cardDeco(),
           child: Row(
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: MkColors.brand.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(LucideIcons.tag,
-                    size: 22, color: MkColors.brand),
-              ),
-              const SizedBox(width: 8),
+              const Icon(LucideIcons.tag, size: 26, color: MkColors.brand),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text('Apply B-coins & Discounts',
-                        style: GoogleFonts.roboto(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w500,
-                            color: MkColors.ink)),
+                        style: mkSegoe(16, weight: FontWeight.w600)),
+                    const SizedBox(height: 2),
                     Text(
                       appliedCoins > 0
-                          ? '$appliedCoins B-Coins applied · saves ${formatStoreMoney(appliedCoins.toDouble())}'
-                          : 'Optional · use your B-Coins to save',
-                      style: GoogleFonts.roboto(
-                          fontSize: 12, color: MkDetail.text2),
+                          ? 'Applied  •  Saves ${formatStoreMoney(appliedCoins.toDouble())} with B-coins'
+                          : 'Optional  •  Use your B-coins to save',
+                      style: mkSegoe(12, color: const Color(0xFF272B36)),
                     ),
                   ],
                 ),
               ),
               const Icon(LucideIcons.chevronRight,
-                  size: 22, color: MkColors.ink),
+                  size: 22, color: Colors.black),
             ],
           ),
         ),
@@ -1217,7 +1094,7 @@ class _BillSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final green =
-        GoogleFonts.roboto(fontSize: 14, color: const Color(0xFF128A3E));
+        GoogleFonts.notoSans(fontSize: 14, color: const Color(0xFF128A3E));
     Widget row(String label, String value, {TextStyle? style}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
@@ -1225,7 +1102,7 @@ class _BillSummary extends StatelessWidget {
               Expanded(
                 child: Text(label,
                     style: style ??
-                        GoogleFonts.roboto(
+                        GoogleFonts.notoSans(
                             fontSize: 16,
                             color: MkDetail.text2,
                             decoration: TextDecoration.underline,
@@ -1233,7 +1110,7 @@ class _BillSummary extends StatelessWidget {
               ),
               Text(value,
                   style: style ??
-                      GoogleFonts.roboto(
+                      GoogleFonts.notoSans(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
                           color: MkColors.ink)),
@@ -1246,7 +1123,7 @@ class _BillSummary extends StatelessWidget {
             Icon(icon, size: 20, color: MkColors.ink),
             const SizedBox(width: 6),
             Text(text,
-                style: GoogleFonts.roboto(
+                style: GoogleFonts.notoSans(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: MkColors.ink)),
@@ -1260,11 +1137,7 @@ class _BillSummary extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!compact)
-            Text('Bill Summary',
-                style: GoogleFonts.sourceSans3(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: MkColors.ink)),
+            Text('Bill Summary', style: mkSegoe(20, weight: FontWeight.w600)),
           if (products.isNotEmpty) ...[
             head(LucideIcons.shoppingBag, 'Products'),
             for (final l in products)
@@ -1283,7 +1156,7 @@ class _BillSummary extends StatelessWidget {
                 formatStoreMoney(
                     products.fold<double>(0, (a, l) => a + l.total) +
                         services.fold<double>(0, (a, l) => a + l.total)),
-                style: GoogleFonts.roboto(fontSize: 14, color: MkColors.ink)),
+                style: GoogleFonts.notoSans(fontSize: 14, color: MkColors.ink)),
           if (itemsDiscount > 0)
             row('Items Discount', '-${formatStoreMoney(itemsDiscount)}',
                 style: green),
@@ -1315,20 +1188,20 @@ class _BillSummary extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             decoration: BoxDecoration(
-              color: MkDetail.pageBg,
+              color: const Color(0xFFFCEDEE),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Row(
               children: [
                 Expanded(
                   child: Text('Amount to Pay',
-                      style: GoogleFonts.roboto(
+                      style: GoogleFonts.notoSans(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           color: MkColors.ink)),
                 ),
                 Text(formatStoreMoney(amountToPay),
-                    style: GoogleFonts.roboto(
+                    style: GoogleFonts.notoSans(
                         fontSize: 20,
                         fontWeight: FontWeight.w600,
                         color: MkColors.brand)),
@@ -1373,12 +1246,12 @@ class _ProceedBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('$count Item${count == 1 ? '' : 's'} Selected',
-                      style: GoogleFonts.roboto(
+                      style: GoogleFonts.notoSans(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           color: MkDetail.grey)),
                   Text(amount,
-                      style: GoogleFonts.roboto(
+                      style: GoogleFonts.notoSans(
                           fontSize: 18,
                           fontWeight: FontWeight.w500,
                           color: MkColors.ink)),
@@ -1427,10 +1300,7 @@ Widget _sheetHeader(BuildContext context, String title) => Column(
             children: [
               Expanded(
                 child: Text(title,
-                    style: GoogleFonts.sourceSans3(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w600,
-                        color: MkColors.ink)),
+                    style: mkSegoe(20, weight: FontWeight.w600)),
               ),
               GestureDetector(
                 onTap: () => Navigator.of(context).pop(),
@@ -1439,8 +1309,11 @@ Widget _sheetHeader(BuildContext context, String title) => Column(
                   height: 40,
                   decoration: const BoxDecoration(
                       color: MkDetail.pageBg, shape: BoxShape.circle),
-                  child: const Icon(LucideIcons.x,
-                      size: 20, color: MkColors.brand),
+                  alignment: Alignment.center,
+                  child: SvgPicture.asset(
+                      'assets/store/marketplace/detail/cross_brand.svg',
+                      width: 20,
+                      height: 20),
                 ),
               ),
             ],
@@ -1497,12 +1370,56 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (widget.itemsDiscount > 0) ...[
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFDE8EB),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: MkColors.brand),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 28,
+                              height: 28,
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(
+                                color: MkColors.brand.withValues(alpha: 0.25),
+                                shape: BoxShape.circle,
+                              ),
+                              child: SvgPicture.asset(
+                                  'assets/store/marketplace/detail/check.svg'),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('Voucher Applied',
+                                      style: mkSegoe(16,
+                                          weight: FontWeight.w600)),
+                                  Text(
+                                      'Applied automatically to your products and services',
+                                      style: mkSegoe(12,
+                                          color: const Color(0xFF272B36))),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(formatStoreMoney(widget.itemsDiscount),
+                                style: mkSegoe(16)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
                     Container(
-                      height: 60,
-                      padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+                      height: 52,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 6, 0),
                       decoration: BoxDecoration(
-                        color: MkDetail.pageBg,
-                        borderRadius: BorderRadius.circular(8),
+                        color: const Color(0xFFF1F5F5),
+                        borderRadius: BorderRadius.circular(999),
                       ),
                       child: Row(
                         children: [
@@ -1513,7 +1430,7 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                             child: TextField(
                               controller: _coupon,
                               textAlign: TextAlign.start,
-                              style: GoogleFonts.roboto(
+                              style: GoogleFonts.notoSans(
                                   fontSize: 16, color: MkColors.ink),
                               decoration: InputDecoration(
                                 isDense: true,
@@ -1523,7 +1440,7 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
                                 hintText: 'Enter coupon code',
-                                hintStyle: GoogleFonts.roboto(
+                                hintStyle: GoogleFonts.notoSans(
                                     fontSize: 16, color: MkDetail.grey),
                               ),
                             ),
@@ -1539,61 +1456,12 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                               foregroundColor: MkColors.brand,
                             ),
                             child: Text('Apply',
-                                style: GoogleFonts.roboto(
+                                style: GoogleFonts.notoSans(
                                     fontSize: 16, fontWeight: FontWeight.w500)),
                           ),
                         ],
                       ),
                     ),
-                    if (widget.itemsDiscount > 0) ...[
-                      const SizedBox(height: 16),
-                      Text('Voucher Applied',
-                          style: GoogleFonts.roboto(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                              color: MkColors.ink)),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFDE8EB),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: MkColors.brand),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 24,
-                              height: 24,
-                              decoration: BoxDecoration(
-                                color: MkColors.brand.withValues(alpha: 0.15),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(LucideIcons.check,
-                                  size: 14, color: MkColors.brand),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text('Items Discounts',
-                                      style: GoogleFonts.roboto(
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w500)),
-                                  Text(
-                                      'Applied automatically to your products and services',
-                                      style: GoogleFonts.roboto(fontSize: 12)),
-                                ],
-                              ),
-                            ),
-                            Text(formatStoreMoney(widget.itemsDiscount),
-                                style: GoogleFonts.roboto(
-                                    fontSize: 16, fontWeight: FontWeight.w500)),
-                          ],
-                        ),
-                      ),
-                    ],
                     const SizedBox(height: 16),
                     Container(
                       padding: const EdgeInsets.all(16),
@@ -1607,8 +1475,8 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                             children: [
                               Expanded(
                                 child: Text('B-coins',
-                                    style: GoogleFonts.roboto(
-                                        fontSize: 16, color: MkColors.ink)),
+                                    style: mkSegoe(18,
+                                        weight: FontWeight.w600)),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -1621,7 +1489,7 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                                     snap.hasData
                                         ? '$balance Available'
                                         : 'Loading…',
-                                    style: GoogleFonts.roboto(fontSize: 14)),
+                                    style: GoogleFonts.notoSans(fontSize: 14)),
                               ),
                             ],
                           ),
@@ -1654,7 +1522,7 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                                   border: Border.all(color: MkDetail.grey),
                                 ),
                                 child: Text('$coins',
-                                    style: GoogleFonts.roboto(fontSize: 14)),
+                                    style: GoogleFonts.notoSans(fontSize: 14)),
                               ),
                             ],
                           ),
@@ -1683,14 +1551,14 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('You saved',
-                              style: GoogleFonts.roboto(
+                              style: GoogleFonts.notoSans(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
                                   color: MkDetail.grey)),
                           Text(
                               formatStoreMoney(
                                   widget.itemsDiscount + coins.toDouble()),
-                              style: GoogleFonts.roboto(
+                              style: GoogleFonts.notoSans(
                                   fontSize: 18, fontWeight: FontWeight.w500)),
                         ],
                       ),
@@ -1801,7 +1669,7 @@ class _ChangeAvailabilitySheetState extends State<_ChangeAvailabilitySheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _sheetHeader(context, 'Availability'),
+          _sheetHeader(context, 'Change Availability'),
           Flexible(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
@@ -1842,7 +1710,7 @@ class _ChangeAvailabilitySheetState extends State<_ChangeAvailabilitySheet> {
             padding: EdgeInsets.fromLTRB(
                 16, 0, 16, MediaQuery.of(context).padding.bottom + 16),
             child: MkPrimaryButton(
-              label: 'Save',
+              label: 'Submit',
               onTap: _dayOff(_date) ? null : _save,
             ),
           ),
@@ -1915,8 +1783,8 @@ class _CheckoutLocationPage extends StatelessWidget {
                     if (products.isNotEmpty) ...[
                       _StepCard(
                         title: 'Delivery Address',
-                        badge:
-                            '${products.length} Product${products.length == 1 ? '' : 's'}',
+                        badge: 'Product',
+                        boxIcon: LucideIcons.house,
                         lines: [
                           for (final l in products)
                             '${l.item.title} × ${l.quantity}'
@@ -1931,7 +1799,8 @@ class _CheckoutLocationPage extends StatelessWidget {
                     for (final l in liveServices) ...[
                       _StepCard(
                         title: 'Service Visit',
-                        badge: '1 Service',
+                        badge: 'Service',
+                        boxIcon: LucideIcons.calendarDays,
                         lines: [
                           for (final s
                               in (l.payload['selected_subservices'] as List? ??
@@ -1976,7 +1845,7 @@ class _CheckoutLocationPage extends StatelessWidget {
                                 color: MkColors.brand,
                                 decoration: TextDecoration.underline)),
                       ]),
-                      style: GoogleFonts.roboto(
+                      style: GoogleFonts.notoSans(
                           fontSize: 14, color: MkDetail.text2, height: 1.55),
                     ),
                   ],
@@ -2001,12 +1870,12 @@ class _CheckoutLocationPage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Total',
-                              style: GoogleFonts.roboto(
+                              style: GoogleFonts.notoSans(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
                                   color: MkDetail.grey)),
                           Text(formatStoreMoney(amountToPay),
-                              style: GoogleFonts.roboto(
+                              style: GoogleFonts.notoSans(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w500,
                                   color: MkColors.ink)),
@@ -2113,7 +1982,7 @@ class _CheckoutSteps extends StatelessWidget {
               child: done
                   ? const Icon(LucideIcons.check, size: 18, color: Colors.white)
                   : Text('${i + 1}',
-                      style: GoogleFonts.roboto(
+                      style: GoogleFonts.notoSans(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           color: active ? Colors.white : MkColors.ink)),
@@ -2121,7 +1990,7 @@ class _CheckoutSteps extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(labels[i],
-              style: GoogleFonts.roboto(
+              style: GoogleFonts.notoSans(
                   fontSize: 14,
                   color: done ? const Color(0xFF128A3E) : MkColors.ink)),
         ],
@@ -2154,6 +2023,7 @@ class _CheckoutSteps extends StatelessWidget {
 class _StepCard extends StatelessWidget {
   final String title;
   final String badge;
+  final IconData boxIcon;
   final List<String> lines;
   final String boxTitle;
   final String? boxSubtitle;
@@ -2162,6 +2032,7 @@ class _StepCard extends StatelessWidget {
   const _StepCard({
     required this.title,
     required this.badge,
+    required this.boxIcon,
     required this.lines,
     required this.boxTitle,
     required this.boxSubtitle,
@@ -2181,25 +2052,34 @@ class _StepCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(title,
-                    style:
-                        GoogleFonts.roboto(fontSize: 14, color: MkColors.ink)),
+                    style: mkSegoe(18, weight: FontWeight.w600)),
               ),
-              _grayTag(badge),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFDCE8FB),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(badge,
+                    style: mkSegoe(12,
+                        weight: FontWeight.w600,
+                        color: const Color(0xFF2563C9))),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          const Divider(height: 1, color: MkDetail.line),
+          const Divider(height: 1, color: Color(0xFFD9D9D9)),
           const SizedBox(height: 12),
           for (final l in lines)
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Text(l,
-                  style: GoogleFonts.roboto(fontSize: 14, color: MkColors.ink)),
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(l, style: mkSegoe(16)),
             ),
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: MkDetail.pageBg,
+              color: const Color(0xFFF1F5F5),
               borderRadius: BorderRadius.circular(8),
             ),
             child: Column(
@@ -2207,43 +2087,31 @@ class _StepCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: MkColors.brand.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: const Icon(LucideIcons.tag,
-                          size: 16, color: MkColors.brand),
-                    ),
-                    const SizedBox(width: 8),
+                    Icon(boxIcon, size: 22, color: MkColors.brand),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(boxTitle,
-                          style: GoogleFonts.roboto(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w500,
-                              color: MkColors.ink)),
+                          style: mkSegoe(16, weight: FontWeight.w600)),
                     ),
                     GestureDetector(
                       onTap: onChange,
                       child: Text('Change',
-                          style: GoogleFonts.roboto(
-                              fontSize: 16, color: MkColors.brand)),
+                          style: mkSegoe(16,
+                              weight: FontWeight.w600,
+                              color: MkColors.brand)),
                     ),
                   ],
                 ),
                 if ((boxSubtitle ?? '').isNotEmpty) ...[
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Text(boxSubtitle!,
-                      style: GoogleFonts.roboto(
-                          fontSize: 14, color: MkColors.ink)),
+                      style: mkSegoe(14, color: const Color(0xFF272B36))),
                 ],
                 if ((boxBody ?? '').isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(boxBody!,
-                      style: GoogleFonts.roboto(
-                          fontSize: 14, color: MkDetail.grey, height: 1.45)),
+                      style: mkSegoe(14,
+                          color: const Color(0xFF555964), height: 1.45)),
                 ],
               ],
             ),

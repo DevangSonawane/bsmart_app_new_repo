@@ -6,11 +6,12 @@ import '../../api/phase2_store_api.dart';
 import '../../services/auth/auth_service.dart';
 import '../../utils/url_helper.dart';
 import '../../widgets/safe_network_image.dart';
-import 'self_store_dashboard_page.dart';
+import 'self_store_creator_dashboard.dart';
 import 'self_store_orders_page.dart';
 import 'self_store_products_page.dart';
 import 'self_store_services_manage_page.dart';
 import 'service_date_overrides.dart';
+import 'shared/marketplace_bottom_nav.dart';
 import 'shared/store_money.dart';
 import 'shared/store_shared_widgets.dart';
 import 'store_bcoins_page.dart';
@@ -21,6 +22,7 @@ import 'store_role_switch_sheet.dart';
 import 'store_theme.dart';
 import 'store_saved_address_page.dart';
 import 'store_floating_cart_button.dart';
+import 'store_marketplace_profile.dart';
 import 'store_models.dart';
 import 'store_wishlist.dart';
 import 'visitor_marketplace_home_page.dart';
@@ -1098,12 +1100,13 @@ enum _StoreNavSection {
 }
 
 class _StoreNavItem {
-  final IconData icon;
+  /// Null for the raised centre "+" button.
+  final String? svg;
   final String label;
   final _StoreNavSection section;
 
   const _StoreNavItem({
-    required this.icon,
+    required this.svg,
     required this.label,
     required this.section,
   });
@@ -1134,55 +1137,37 @@ class _StoreScreenState extends State<StoreScreen> {
     if (mounted) setState(() {});
   }
 
-  List<_StoreNavItem> get _navItems {
-    if (widget.isSelfStore) {
-      return const [
+  // Figma Mobile bottom nav: one bar for buyers and creators alike. The
+  // Creator tab and "+" lead to seller tools behind the creator role gate.
+  static const String _navIcons = 'assets/store/marketplace/nav';
+
+  List<_StoreNavItem> get _navItems => const [
         _StoreNavItem(
-          icon: LucideIcons.house,
+          svg: '$_navIcons/home.svg',
           label: 'Home',
           section: _StoreNavSection.home,
         ),
         _StoreNavItem(
-          icon: LucideIcons.store,
-          label: 'My Store',
+          svg: '$_navIcons/shop.svg',
+          label: 'Creator',
           section: _StoreNavSection.myStore,
         ),
         _StoreNavItem(
-          icon: LucideIcons.squarePlus,
+          svg: null,
           label: '',
           section: _StoreNavSection.add,
         ),
         _StoreNavItem(
-          icon: LucideIcons.shoppingBag,
-          label: 'Orders',
-          section: _StoreNavSection.orders,
-        ),
-        _StoreNavItem(
-          icon: LucideIcons.shoppingCart,
+          svg: '$_navIcons/bag.svg',
           label: 'Cart',
           section: _StoreNavSection.cart,
         ),
+        _StoreNavItem(
+          svg: '$_navIcons/user.svg',
+          label: 'Profile',
+          section: _StoreNavSection.profile,
+        ),
       ];
-    }
-
-    return const [
-      _StoreNavItem(
-        icon: LucideIcons.house,
-        label: 'Home',
-        section: _StoreNavSection.home,
-      ),
-      _StoreNavItem(
-        icon: LucideIcons.shoppingCart,
-        label: 'Cart',
-        section: _StoreNavSection.cart,
-      ),
-      _StoreNavItem(
-        icon: LucideIcons.circleUserRound,
-        label: 'Profile',
-        section: _StoreNavSection.profile,
-      ),
-    ];
-  }
 
   int _indexOfSection(_StoreNavSection section) {
     final items = _navItems;
@@ -1267,7 +1252,7 @@ class _StoreScreenState extends State<StoreScreen> {
                     _buildSection(selectedItem.section),
                     SliverToBoxAdapter(
                       child: SizedBox(
-                        height: MediaQuery.paddingOf(context).bottom + 78,
+                        height: MediaQuery.paddingOf(context).bottom + 100,
                       ),
                     ),
                   ],
@@ -1291,8 +1276,11 @@ class _StoreScreenState extends State<StoreScreen> {
             ],
           ),
         ),
-        bottomNavigationBar: _StoreFooterNav(
-          items: navItems,
+        bottomNavigationBar: MarketplaceBottomNav(
+          items: [
+            for (final item in navItems)
+              MarketplaceNavEntry(svgAsset: item.svg, label: item.label),
+          ],
           selectedIndex: selectedIndex,
           onSelected: (index) {
             if (index == _selectedNav) return;
@@ -1314,8 +1302,8 @@ class _StoreScreenState extends State<StoreScreen> {
           showTopBar: false,
           showSellerHero: false,
         ),
-      _StoreNavSection.myStore => const StoreRoleGateSliver(
-          child: SelfStoreDashboardPage(showHeader: false)),
+      _StoreNavSection.myStore =>
+        const StoreRoleGateSliver(child: SelfStoreCreatorDashboard()),
       _StoreNavSection.add => const _StoreAddManagePage(),
       _StoreNavSection.orders => const StoreRoleGateSliver(
           child: SelfStoreOrdersPage(showHeader: false)),
@@ -1323,8 +1311,7 @@ class _StoreScreenState extends State<StoreScreen> {
           ownerUserId: widget.isSelfStore ? null : widget.ownerUserId,
           showHeader: false,
         ),
-      _StoreNavSection.profile =>
-        _ProfileSection(isSelfStore: widget.isSelfStore),
+      _StoreNavSection.profile => const MkProfileSection(),
     };
   }
 }
@@ -2263,209 +2250,3 @@ class _StoreProfileMenuTile extends StatelessWidget {
   }
 }
 
-class _StoreFooterNav extends StatelessWidget {
-  final List<_StoreNavItem> items;
-  final int selectedIndex;
-  final ValueChanged<int> onSelected;
-
-  const _StoreFooterNav({
-    required this.items,
-    required this.selectedIndex,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final isIOS = defaultTargetPlatform == TargetPlatform.iOS;
-
-    return Padding(
-      padding: EdgeInsets.only(bottom: isIOS ? 4 : 0),
-      child: SafeArea(
-        top: false,
-        bottom: !isIOS,
-        child: SizedBox(
-          height: 42,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: _StoreFooterShapePainter(
-                    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-                    borderColor: BStoreColors.borderSoft,
-                  ),
-                ),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  for (var i = 0; i < items.length; i++)
-                    _StoreFooterIconButton(
-                      item: items[i],
-                      selected: i == selectedIndex,
-                      onTap: () => onSelected(i),
-                      isCenterAdd:
-                          i == 2 && items[i].section == _StoreNavSection.add,
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StoreFooterIconButton extends StatefulWidget {
-  final _StoreNavItem item;
-  final bool selected;
-  final VoidCallback onTap;
-  final bool isCenterAdd;
-
-  const _StoreFooterIconButton({
-    required this.item,
-    required this.selected,
-    required this.onTap,
-    this.isCenterAdd = false,
-  });
-
-  @override
-  State<_StoreFooterIconButton> createState() => _StoreFooterIconButtonState();
-}
-
-class _StoreFooterIconButtonState extends State<_StoreFooterIconButton> {
-  bool _rotating = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final color = widget.selected ? BStoreColors.primary : Colors.black;
-    // IconData must remain compile-time constant for Flutter to tree-shake
-    // the icon font in release builds.
-    final icon = widget.item.icon;
-
-    if (widget.isCenterAdd) {
-      return Transform.translate(
-        offset: const Offset(0, -8),
-        child: GestureDetector(
-          onTap: () {
-            setState(() => _rotating = true);
-            widget.onTap();
-            Future.delayed(const Duration(milliseconds: 300), () {
-              if (mounted) setState(() => _rotating = false);
-            });
-          },
-          child: Container(
-            width: 56,
-            height: 56,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              color: BStoreColors.primary,
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x26000000),
-                  blurRadius: 10,
-                  offset: Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Center(
-              child: AnimatedRotation(
-                turns: _rotating ? 1 / 8 : 0,
-                duration: const Duration(milliseconds: 300),
-                child: const Icon(
-                  LucideIcons.plus,
-                  color: Colors.white,
-                  size: 34,
-                ),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    final child = InkWell(
-      onTap: widget.selected ? null : widget.onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-        child: SizedBox(
-          width: 34,
-          height: 34,
-          child: Center(
-            child: Icon(icon, color: color, size: 30),
-          ),
-        ),
-      ),
-    );
-
-    return child;
-  }
-}
-
-class _StoreFooterShapePainter extends CustomPainter {
-  final Color backgroundColor;
-  final Color borderColor;
-
-  const _StoreFooterShapePainter({
-    required this.backgroundColor,
-    required this.borderColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = backgroundColor
-      ..style = PaintingStyle.fill;
-
-    final borderPaint = Paint()
-      ..color = borderColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-
-    final path = _buildPath(size);
-    canvas.drawPath(path, paint);
-    canvas.drawPath(path, borderPaint);
-  }
-
-  Path _buildPath(Size size) {
-    const notchWidth = 86.0;
-    const notchDepth = 36.0;
-    const shoulderWidth = 20.0;
-    final centerX = size.width / 2;
-    final notchLeft = centerX - notchWidth / 2;
-    final notchRight = centerX + notchWidth / 2;
-
-    final path = Path()
-      ..moveTo(0, 0)
-      ..lineTo(notchLeft - shoulderWidth, 0)
-      ..cubicTo(
-        notchLeft + 2,
-        0,
-        centerX - 28,
-        notchDepth,
-        centerX,
-        notchDepth,
-      )
-      ..cubicTo(
-        centerX + 28,
-        notchDepth,
-        notchRight - 2,
-        0,
-        notchRight + shoulderWidth,
-        0,
-      )
-      ..lineTo(size.width, 0)
-      ..lineTo(size.width, size.height)
-      ..lineTo(0, size.height)
-      ..close();
-    return path;
-  }
-
-  @override
-  bool shouldRepaint(covariant _StoreFooterShapePainter oldDelegate) {
-    return oldDelegate.backgroundColor != backgroundColor ||
-        oldDelegate.borderColor != borderColor;
-  }
-}

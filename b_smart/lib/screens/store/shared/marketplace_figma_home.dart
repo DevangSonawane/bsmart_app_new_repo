@@ -5,9 +5,11 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../services/wallet_service.dart';
 import '../store_models.dart';
 import '../store_wishlist.dart';
 import '../visitor_product_detail_page.dart';
@@ -72,10 +74,11 @@ class MkGreetingHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final firstName = (userName ?? '').trim().split(RegExp(r'\s+')).first;
     final top = topStatusPadding ? MediaQuery.of(context).padding.top : 0.0;
-    final greeting = GoogleFonts.inter(
+    // Figma: Segoe UI Semibold / Bold 20 (Noto Sans stands in).
+    final greeting = GoogleFonts.notoSans(
       fontSize: 20,
       fontWeight: FontWeight.w600,
-      color: MkColors.ink,
+      color: Colors.black,
       height: 1.25,
     );
     return Container(
@@ -94,7 +97,9 @@ class MkGreetingHeader extends StatelessWidget {
                       if (firstName.isNotEmpty)
                         TextSpan(
                           text: '$firstName!',
-                          style: greeting.copyWith(color: MkColors.brand),
+                          style: greeting.copyWith(
+                              color: MkColors.brand,
+                              fontWeight: FontWeight.w700),
                         ),
                     ],
                   ),
@@ -109,8 +114,16 @@ class MkGreetingHeader extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(LucideIcons.mapPin,
-                          size: 16, color: MkColors.subtle),
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: Center(
+                          child: SvgPicture.asset(
+                              '$_mkHeaderIcons/location.svg',
+                              width: 11.34,
+                              height: 13.78),
+                        ),
+                      ),
                       const SizedBox(width: 4),
                       Flexible(
                         child: ConstrainedBox(
@@ -128,29 +141,102 @@ class MkGreetingHeader extends StatelessWidget {
                           ),
                         ),
                       ),
-                      const Icon(Icons.arrow_drop_down,
-                          size: 20, color: MkColors.subtle),
+                      SvgPicture.asset('$_mkHeaderIcons/caret.svg',
+                          width: 20, height: 20),
                     ],
                   ),
                 ),
               ],
             ),
           ),
+          const _BCoinsPill(),
+          const SizedBox(width: 8),
           GestureDetector(
             onTap: onBellTap,
             child: Container(
               width: 40,
               height: 40,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: MkColors.brand.withValues(alpha: 0.10),
                 shape: BoxShape.circle,
-                border: Border.all(color: MkColors.brand),
+                border: Border.all(color: MkColors.brand, width: 1.5),
               ),
-              child:
-                  const Icon(LucideIcons.bell, size: 20, color: MkColors.brand),
+              child: SvgPicture.asset('$_mkHeaderIcons/bell.svg',
+                  width: 24, height: 24),
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+const String _mkHeaderIcons = 'assets/store/marketplace/header';
+
+/// Figma header coin balance (node 1126:39999): grey pill with a raised pink
+/// coin badge. Shows the member's real bCoin balance and opens the wallet.
+class _BCoinsPill extends StatefulWidget {
+  const _BCoinsPill();
+
+  @override
+  State<_BCoinsPill> createState() => _BCoinsPillState();
+}
+
+class _BCoinsPillState extends State<_BCoinsPill> {
+  late final Future<int> _balance = WalletService().getCoinBalance();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'bCoins balance',
+      child: GestureDetector(
+        onTap: () => Navigator.of(context).pushNamed('/wallet'),
+        child: Container(
+          constraints: const BoxConstraints(minWidth: 88),
+          padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F5),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: const Color(0xFFC5CAD7)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: MkColors.brand,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                        color: Color(0x59000000),
+                        blurRadius: 4,
+                        offset: Offset(0, 2)),
+                  ],
+                ),
+                child: SvgPicture.asset('$_mkHeaderIcons/coin.svg',
+                    width: 20, height: 20),
+              ),
+              const SizedBox(width: 4),
+              FutureBuilder<int>(
+                future: _balance,
+                builder: (context, snap) => Text(
+                  snap.hasData ? '${snap.data}' : '–',
+                  style: GoogleFonts.notoSans(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    height: 1.55,
+                    color: const Color(0xFF272B36),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -169,6 +255,7 @@ class MkTabTheme {
 
   static const pink = MkTabTheme(MkColors.heroPink, MkColors.brand);
   static const blue = MkTabTheme(Color(0xFFB3C8FD), Color(0xFF5075FE));
+  static const purple = MkTabTheme(Color(0xFFDCCBFB), Color(0xFF8C53F4));
 
   static const yellow = MkTabTheme(Color(0xFFFAF2C6), Color(0xFFE5DD02));
   static const green = MkTabTheme(Color(0xFFC7FBCF), Color(0xFF28E502));
@@ -177,7 +264,7 @@ class MkTabTheme {
         MkHomeTab.all => pink,
         MkHomeTab.products => yellow,
         MkHomeTab.services => green,
-        MkHomeTab.people => blue,
+        MkHomeTab.people => purple,
       };
 }
 
@@ -304,19 +391,20 @@ class MkSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Figma "Search Bar" (node 1030:7959): 40pt, radius 12, Segoe UI 14.
     final style =
-        GoogleFonts.roboto(fontSize: 14, color: const Color(0xFF373737));
+        GoogleFonts.notoSans(fontSize: 14, color: const Color(0xFF555964));
     return Container(
-      height: 56,
+      height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        boxShadow: const [BoxShadow(color: MkColors.shadow, blurRadius: 10)],
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10)],
       ),
       child: Row(
         children: [
-          const Icon(LucideIcons.search, size: 22, color: Color(0xFF373737)),
+          SvgPicture.asset('$_mkHeaderIcons/search.svg', width: 20, height: 20),
           const SizedBox(width: 8),
           Expanded(
             child: TextField(
@@ -372,22 +460,25 @@ class MkPillButton extends StatelessWidget {
         onTap: onTap,
         customBorder: const StadiumBorder(),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: GoogleFonts.manrope(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                  height: 1.33,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: SizedBox(
+            height: 34,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: GoogleFonts.notoSans(
+                    fontSize: 16,
+                    color: Colors.white,
+                    height: 1.1,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(LucideIcons.arrowRight, size: 18, color: Colors.white),
-            ],
+                const SizedBox(width: 8),
+                SvgPicture.asset('$_mkHeaderIcons/arrow_right.svg',
+                    width: 20, height: 20),
+              ],
+            ),
           ),
         ),
       ),
@@ -463,59 +554,113 @@ class MkHero extends StatelessWidget {
               ),
             ),
           if (showBanner && banner == null && !textOnly)
-            // Scales with the screen width so the copy never runs into the
-            // illustration on phones narrower than the 402pt design.
-            LayoutBuilder(builder: (context, c) {
-              final k = (c.maxWidth / 402).clamp(0.8, 1.2);
-              return SizedBox(
-                height: 197,
-                child: Stack(
-                  children: [
-                    Positioned(
-                      right: 22 * k,
-                      bottom: 0,
-                      width: 179 * k,
-                      height: 185 * k,
-                      child: Image.asset('$_asset/hero_creator.webp',
-                          fit: BoxFit.contain),
-                    ),
-                    Positioned(
-                      left: 16,
-                      top: 31,
-                      width: c.maxWidth - 16 - (179 + 4) * k,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Discover products & services from creators',
-                            style: GoogleFonts.sourceSans3(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                              color: MkColors.ink,
-                              height: 1.28,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Explore unique finds, exciting services & creator favourites.',
-                            style: GoogleFonts.roboto(
-                              fontSize: 14,
-                              color: MkColors.body,
-                              height: 1.57,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          MkPillButton(label: 'Explore', onTap: onExplore),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            }),
+            MkIllustratedBanner(
+              title: 'Discover products & services from creators',
+              body:
+                  'Explore unique finds, exciting services & creator favourites.',
+              image: '$_asset/hero_creator.webp',
+              imageWidth: 179,
+              imageHeight: 185,
+              imageRight: 22,
+              textTop: 33,
+              textWidth: 195,
+              onExplore: onExplore,
+            ),
         ],
       ),
     );
+  }
+}
+
+/// Copy + Explore button on the left, artwork bottom-right: the banner under
+/// the search bar on ALL, PRODUCTS and SERVICES (Figma "Frame 2147242747",
+/// 213pt below a 40pt search bar). Art scales with the screen width so the
+/// copy never runs into it on phones narrower than the 402pt design.
+class MkIllustratedBanner extends StatelessWidget {
+  static const double height = 213;
+
+  final String title;
+  final String body;
+  final String image;
+  final double imageWidth;
+  final double imageHeight;
+  final double imageRight;
+  final double imageBottom;
+
+  /// Copy is pinned from the top when set, otherwise from [textBottom].
+  final double? textTop;
+  final double textBottom;
+  final double textWidth;
+  final VoidCallback onExplore;
+
+  const MkIllustratedBanner({
+    super.key,
+    required this.title,
+    required this.body,
+    required this.image,
+    required this.imageWidth,
+    required this.imageHeight,
+    required this.imageRight,
+    required this.onExplore,
+    this.imageBottom = 0,
+    this.textTop,
+    this.textBottom = 29,
+    this.textWidth = 190,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final k = (c.maxWidth / 402).clamp(0.8, 1.2);
+      final artLeft = c.maxWidth - (imageRight + imageWidth) * k;
+      final copyWidth = (artLeft - 16 - 4).clamp(0.0, textWidth * k);
+      return SizedBox(
+        height: height,
+        child: Stack(
+          children: [
+            Positioned(
+              right: imageRight * k,
+              bottom: imageBottom,
+              width: imageWidth * k,
+              height: imageHeight * k,
+              child: Image.asset(image, fit: BoxFit.contain),
+            ),
+            Positioned(
+              left: 16,
+              top: textTop,
+              bottom: textTop == null ? textBottom : null,
+              width: copyWidth < 150 ? textWidth * k : copyWidth,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.notoSans(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.black,
+                      height: 1.33,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    body,
+                    style: GoogleFonts.notoSans(
+                      fontSize: 14,
+                      color: const Color(0xFF272B36),
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  MkPillButton(label: 'Explore', onTap: onExplore),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    });
   }
 }
 
@@ -559,11 +704,16 @@ class MkExploreByCategory extends StatelessWidget {
   final ValueChanged<int> onSelected;
   final ValueChanged<MkSubCategory> onSubCategoryTap;
 
+  /// Figma: when a category has more than seven sub-categories the eighth
+  /// tile becomes "Show All ⌄" and opens the whole category.
+  final ValueChanged<MkCategory>? onShowAll;
+
   const MkExploreByCategory({
     super.key,
     required this.selectedIndex,
     required this.onSelected,
     required this.onSubCategoryTap,
+    this.onShowAll,
   });
 
   @override
@@ -617,11 +767,18 @@ class MkExploreByCategory extends StatelessWidget {
                 spacing: gap,
                 runSpacing: 16,
                 children: [
-                  for (final sub in subs)
-                    _SubCategoryTile(
-                      sub: sub,
-                      onTap: () => onSubCategoryTap(sub),
-                    ),
+                  for (var i = 0; i < subs.length && i < 8; i++)
+                    if (i == 7 && onShowAll != null)
+                      _SubCategoryTile(
+                        sub: subs[i],
+                        showAll: true,
+                        onTap: () => onShowAll!(mkCategories[selectedIndex]),
+                      )
+                    else
+                      _SubCategoryTile(
+                        sub: subs[i],
+                        onTap: () => onSubCategoryTap(subs[i]),
+                      ),
                 ],
               );
             }),
@@ -719,7 +876,9 @@ class _CategoryChip extends StatelessWidget {
 class _SubCategoryTile extends StatelessWidget {
   final MkSubCategory sub;
   final VoidCallback onTap;
-  const _SubCategoryTile({required this.sub, required this.onTap});
+  final bool showAll;
+  const _SubCategoryTile(
+      {required this.sub, required this.onTap, this.showAll = false});
 
   @override
   Widget build(BuildContext context) {
@@ -755,16 +914,34 @@ class _SubCategoryTile extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 4),
-            Text(
-              sub.label,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              style: GoogleFonts.roboto(
-                fontSize: 12,
-                color: MkColors.ink,
-                height: 1.4,
+            if (showAll)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Show All',
+                    style: GoogleFonts.notoSans(
+                        fontSize: 12, color: Colors.black, height: 1.45),
+                  ),
+                  const SizedBox(width: 4),
+                  RotatedBox(
+                    quarterTurns: 1,
+                    child: SvgPicture.asset('$_mkHeaderIcons/chevron_down.svg',
+                        width: 20, height: 20),
+                  ),
+                ],
+              )
+            else
+              Text(
+                sub.label,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.roboto(
+                  fontSize: 12,
+                  color: MkColors.ink,
+                  height: 1.4,
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -1077,25 +1254,46 @@ class _BCoinsTile extends StatelessWidget {
       child: Container(
         height: 147,
         decoration: BoxDecoration(
-          color: const Color(0xFFF7E9BD),
+          color: const Color(0xFFF7EABD),
           borderRadius: BorderRadius.circular(16),
           boxShadow: _cardShadow,
         ),
         padding: const EdgeInsets.all(8),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
               'Earn B-Coins, Enjoy More Savings!',
               maxLines: 3,
-              style: GoogleFonts.sourceSans3(
-                fontSize: 12,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.notoSans(
+                fontSize: 10,
                 fontWeight: FontWeight.w600,
-                color: MkColors.ink,
-                height: 1.25,
+                color: Colors.black,
+                height: 1.45,
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 5),
+            // Figma "Button": 22pt pink pill, "View →".
+            Container(
+              height: 22,
+              padding: const EdgeInsets.fromLTRB(10, 0, 8, 0),
+              decoration: BoxDecoration(
+                color: MkColors.brand,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('View',
+                      style: GoogleFonts.notoSans(
+                          fontSize: 10, color: Colors.white, height: 1)),
+                  const SizedBox(width: 4),
+                  SvgPicture.asset('$_mkHeaderIcons/arrow_right_small.svg',
+                      width: 11.5, height: 11.5),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
             Expanded(
               child: Center(
                 child: Image.asset('$_asset/deal_bcoins.webp',
@@ -2034,6 +2232,25 @@ class MkProductCard extends StatelessWidget {
     return DateTime.now().difference(created).inDays <= 30;
   }
 
+  static const String _icons = 'assets/store/marketplace/card';
+
+  // Figma "Product card" (Mobile › Home grid, node 1134:41573) is set in
+  // Segoe UI, which is not bundled; Noto Sans is the closest match on hand.
+  static TextStyle _segoe(double size,
+          {FontWeight weight = FontWeight.w400,
+          Color color = Colors.black,
+          double? height,
+          double? letterSpacing,
+          TextDecoration? decoration}) =>
+      GoogleFonts.notoSans(
+        fontSize: size,
+        fontWeight: weight,
+        color: color,
+        height: height,
+        letterSpacing: letterSpacing,
+        decoration: decoration,
+      );
+
   @override
   Widget build(BuildContext context) {
     final store = StoreMockState.instance;
@@ -2046,250 +2263,333 @@ class MkProductCard extends StatelessWidget {
         ? ((1 - item.price / mrp) * 100).round()
         : 0;
     final rating = double.tryParse(item.rating);
+    final isNew = _isNew(item.raw);
 
     return GestureDetector(
       onTap: () => _openDetail(context),
       child: Container(
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFC8C8C8), width: 0.5),
-          boxShadow: _cardShadow,
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x33000000), blurRadius: 5, offset: Offset(0, 2)),
+          ],
         ),
-        padding: const EdgeInsets.all(2),
-        child: Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.white, Colors.white, Color(0xA6FA3F5E)],
-              stops: [0, 0.86, 1],
-            ),
-          ),
-          padding: const EdgeInsets.all(1),
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Stack(
               children: [
-                SizedBox(
-                  height: 112,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: StoreItemImage(
-                          imageUrl: item.imageUrl,
-                          icon: item.icon,
-                          fit: BoxFit.cover,
-                          debugLabel: 'mk-product-card',
-                        ),
-                      ),
-                      if (!_isService)
-                        Positioned(
-                          left: 5,
-                          top: 5,
-                          child: _Tag(
-                            label: inStock ? 'In stock' : 'Out of stock',
-                            background: inStock
-                                ? const Color(0xFFB5FAC7)
-                                : const Color(0xFFFFD6DC),
-                            foreground: inStock
-                                ? const Color(0xFF024213)
-                                : const Color(0xFF8A0017),
-                            fontSize: 8.2,
-                          ),
-                        ),
-                      if (!_isService)
-                        Positioned(
-                          right: 5,
-                          top: 5,
-                          child: WishlistHeartButton(
-                            productId: item.id,
-                            size: 23,
-                            iconSize: 12,
-                          ),
-                        ),
-                      if (rating != null)
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            height: 20,
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.only(
-                                topLeft: Radius.circular(6),
-                                bottomRight: Radius.circular(12),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.star_rounded,
-                                    size: 13, color: Color(0xFFFEAC38)),
-                                const SizedBox(width: 2),
-                                Text(
-                                  '${rating.toStringAsFixed(1)} (${item.reviews})',
-                                  style: GoogleFonts.roboto(
-                                      fontSize: 10, color: MkColors.ink),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                    ],
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: 228,
+                  child: StoreItemImage(
+                    imageUrl: item.imageUrl,
+                    icon: item.icon,
+                    fit: BoxFit.cover,
+                    debugLabel: 'mk-product-card',
                   ),
                 ),
+                // Frosted info panel that fades the photo into white.
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (seller != null) ...[
-                        Row(
-                          children: [
-                            ClipOval(
-                              child: SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: avatar == null
-                                    ? ColoredBox(
-                                        color: const Color(0xFF1B1F4A),
-                                        child: Center(
-                                          child: Text(
-                                            seller.characters.first
-                                                .toUpperCase(),
-                                            style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700),
+                  padding: const EdgeInsets.only(top: 178),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0x2EFFFFFF),
+                          Color(0x78FFFFFF),
+                          Colors.white,
+                        ],
+                        stops: [0.0066, 0.4959, 0.8189],
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (seller != null) ...[
+                          Row(
+                            children: [
+                              ClipOval(
+                                child: SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: avatar == null
+                                      ? ColoredBox(
+                                          color: const Color(0xFF1B1F4A),
+                                          child: Center(
+                                            child: Text(
+                                              seller.characters.first
+                                                  .toUpperCase(),
+                                              style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w700),
+                                            ),
                                           ),
+                                        )
+                                      : StoreItemImage(
+                                          imageUrl: avatar,
+                                          icon: LucideIcons.user,
+                                          fit: BoxFit.cover,
+                                          debugLabel: 'mk-seller-avatar',
                                         ),
-                                      )
-                                    : StoreItemImage(
-                                        imageUrl: avatar,
-                                        icon: LucideIcons.user,
-                                        fit: BoxFit.cover,
-                                        debugLabel: 'mk-seller-avatar',
-                                      ),
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                'By $seller',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.roboto(
-                                    fontSize: 12, color: MkColors.ink),
+                              const SizedBox(width: 2.3),
+                              Text('by ', style: _segoe(12, height: 1.4)),
+                              Expanded(
+                                child: Text(
+                                  seller,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: _segoe(12,
+                                      height: 1.4,
+                                      decoration: TextDecoration.underline),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                        ],
+                        Text(
+                          item.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: _segoe(14,
+                              weight: FontWeight.w600,
+                              color: const Color(0xFF0F1014),
+                              height: 1.4,
+                              letterSpacing: 0.35),
                         ),
-                        const SizedBox(height: 6),
+                        if (!_isService || isNew) ...[
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              if (!_isService)
+                                _CardTag(
+                                  label: inStock ? 'In stock' : 'Out of stock',
+                                  background: inStock
+                                      ? const Color(0xFFB5FAC8)
+                                      : const Color(0xFFFFD6DC),
+                                  foreground: inStock
+                                      ? const Color(0xFF034214)
+                                      : const Color(0xFF8A0017),
+                                ),
+                              if (!_isService && isNew)
+                                const SizedBox(width: 6.4),
+                              if (isNew)
+                                const _CardTag(
+                                  label: 'New',
+                                  background: Color(0xFFF4D779),
+                                  foreground: Color(0xFF564003),
+                                ),
+                            ],
+                          ),
+                        ],
                       ],
-                      Text(
-                        item.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.roboto(
-                          fontSize: 12,
-                          color: const Color(0xFF2E2E2E),
-                          height: 1.42,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Wrap(
-                        spacing: 7,
-                        runSpacing: 4,
-                        children: [
-                          _Tag(
-                            label: item.category,
-                            icon: item.icon,
-                            background: Colors.black,
-                            foreground: Colors.white,
-                          ),
-                          if (_isNew(item.raw))
-                            const _Tag(
-                              label: 'New',
-                              background: Color(0xFFF4D779),
-                              foreground: Color(0xFF553F02),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text.rich(
-                              TextSpan(children: [
-                                TextSpan(
-                                  text: _isService
-                                      ? 'From ${formatStoreMoney(item.price)}'
-                                      : formatStoreMoney(item.price),
-                                  style: GoogleFonts.roboto(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w600,
-                                    color: MkColors.ink,
-                                  ),
-                                ),
-                                if (discount > 0)
-                                  TextSpan(
-                                    text: ' ${formatStoreMoney(mrp)}',
-                                    style: GoogleFonts.roboto(
-                                      fontSize: 12,
-                                      color: const Color(0xFF555555),
-                                      decoration: TextDecoration.lineThrough,
-                                    ),
-                                  ),
-                              ]),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (discount > 0) ...[
-                            const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 3, vertical: 3),
-                              decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(4.7),
-                                border:
-                                    Border.all(color: const Color(0xFF00BC32)),
-                              ),
-                              child: Text(
-                                '$discount% OFF',
-                                style: GoogleFonts.manrope(
-                                  fontSize: 7,
-                                  fontWeight: FontWeight.w700,
-                                  color: const Color(0xFF00BC32),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-                const Spacer(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
-                  child: _isService
-                      ? _AddButton(
-                          label: 'Book',
-                          onTap: () => _openDetail(context),
-                        )
-                      : _CartButton(item: item, enabled: inStock),
-                ),
+                if (rating != null)
+                  Positioned(
+                    left: 8,
+                    top: 8,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: const Color(0x59000000),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: Center(
+                              child: SvgPicture.asset('$_icons/star.svg',
+                                  width: 12.8, height: 12.2),
+                            ),
+                          ),
+                          const SizedBox(width: 1.2),
+                          Text.rich(
+                            TextSpan(children: [
+                              TextSpan(
+                                text: '${rating.toStringAsFixed(1)} ',
+                                style: GoogleFonts.roboto(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: Colors.white),
+                              ),
+                              TextSpan(
+                                text: '(${item.reviews})',
+                                style: GoogleFonts.roboto(
+                                    fontSize: 12, color: Colors.white),
+                              ),
+                            ]),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                if (!_isService)
+                  Positioned(
+                    right: 9,
+                    top: 8,
+                    child: WishlistHeartButton(
+                      productId: item.id,
+                      size: 28,
+                      iconSize: 17,
+                    ),
+                  ),
               ],
+            ),
+            Container(
+              height: 48,
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+              alignment: Alignment.topCenter,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text.rich(
+                          TextSpan(children: [
+                            if (_isService)
+                              TextSpan(text: 'From ', style: _segoe(12)),
+                            TextSpan(text: '₹', style: _segoe(16, height: 1.2)),
+                            TextSpan(
+                              text: formatStoreMoney(item.price)
+                                  .replaceFirst('₹', ''),
+                              style: _segoe(16,
+                                  weight: FontWeight.w700, height: 1.2),
+                            ),
+                          ]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (discount > 0) ...[
+                          const SizedBox(height: 2),
+                          Text.rich(
+                            TextSpan(children: [
+                              TextSpan(
+                                text: '₹ ',
+                                style: _segoe(10,
+                                    color: const Color(0xFF555964)),
+                              ),
+                              TextSpan(
+                                text: formatStoreMoney(mrp)
+                                    .replaceFirst('₹', ''),
+                                style: _segoe(10,
+                                    color: const Color(0xFF555964),
+                                    decoration: TextDecoration.lineThrough),
+                              ),
+                              TextSpan(
+                                text: ' ($discount% OFF)',
+                                style: _segoe(10,
+                                    color: const Color(0xFF00BD32)),
+                              ),
+                            ]),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  _isService
+                      ? _PillButton(
+                          label: 'Book', onTap: () => _openDetail(context))
+                      : _PillCartButton(item: item, enabled: inStock),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CardTag extends StatelessWidget {
+  final String label;
+  final Color background;
+  final Color foreground;
+  const _CardTag(
+      {required this.label,
+      required this.background,
+      required this.foreground});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 20,
+        padding: const EdgeInsets.symmetric(horizontal: 4.7),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          label,
+          style: GoogleFonts.roboto(
+              fontSize: 12, fontWeight: FontWeight.w500, color: foreground),
+        ),
+      );
+}
+
+/// Figma "Button" (Property 1=Default): 65×30 pink pill with a soft glow.
+class _PillButton extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  const _PillButton({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 65),
+      height: 30,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: enabled
+            ? const [BoxShadow(color: Color(0x96FA3F5E), blurRadius: 4)]
+            : null,
+      ),
+      child: Material(
+        color: enabled ? MkColors.brand : const Color(0xFFE0E0E0),
+        shape: StadiumBorder(
+            side: BorderSide(
+                color: enabled ? MkColors.brand : const Color(0xFFE0E0E0))),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                style: GoogleFonts.roboto(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  height: 20 / 12,
+                  color: enabled ? Colors.white : const Color(0xFF8A8A8A),
+                ),
+              ),
             ),
           ),
         ),
@@ -2298,19 +2598,74 @@ class MkProductCard extends StatelessWidget {
   }
 }
 
+/// Add pill that turns into the outlined "− n +" stepper (Property 1=selected).
+class _PillCartButton extends StatelessWidget {
+  final StoreMockCatalogItem item;
+  final bool enabled;
+  const _PillCartButton({required this.item, required this.enabled});
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: StoreMockState.instance,
+      builder: (context, _) {
+        final store = StoreMockState.instance;
+        final quantity = store.quantityFor(item.id);
+        final max = store.maxQuantityFor(item);
+        if (quantity == 0) {
+          return _PillButton(
+            label: enabled ? 'Add' : 'Sold out',
+            onTap: enabled && max > 0 ? () => store.addToCart(item) : null,
+          );
+        }
+        Widget step(String icon, VoidCallback? onTap) => InkResponse(
+              onTap: onTap,
+              radius: 14,
+              child: Opacity(
+                opacity: onTap == null ? 0.35 : 1,
+                child: SvgPicture.asset('${MkProductCard._icons}/$icon.svg',
+                    width: 16, height: 16),
+              ),
+            );
+        return Container(
+          width: 65,
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: MkColors.brand),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              step('minus', () => store.updateQuantity(item.id, quantity - 1)),
+              Text('$quantity',
+                  style: GoogleFonts.roboto(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: Colors.black)),
+              step(
+                'plus',
+                quantity >= max
+                    ? null
+                    : () => store.updateQuantity(item.id, quantity + 1),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
 class _Tag extends StatelessWidget {
   final String label;
-  final IconData? icon;
   final Color background;
   final Color foreground;
-  final double fontSize;
 
   const _Tag({
     required this.label,
     required this.background,
     required this.foreground,
-    this.icon,
-    this.fontSize = 10,
   });
 
   @override
@@ -2325,10 +2680,6 @@ class _Tag extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
-            Icon(icon, size: 9, color: foreground),
-            const SizedBox(width: 3),
-          ],
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 90),
             child: Text(
@@ -2336,7 +2687,7 @@ class _Tag extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.manrope(
-                fontSize: fontSize,
+                fontSize: 10,
                 fontWeight: FontWeight.w500,
                 color: foreground,
                 height: 1.1,
@@ -2349,117 +2700,6 @@ class _Tag extends StatelessWidget {
   }
 }
 
-class _AddButton extends StatelessWidget {
-  final String label;
-  final VoidCallback? onTap;
-  const _AddButton({required this.label, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final enabled = onTap != null;
-    return Container(
-      height: 40,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        boxShadow: enabled
-            ? const [BoxShadow(color: Color(0x96FA3F5E), blurRadius: 8)]
-            : null,
-      ),
-      child: Material(
-        color: enabled ? MkColors.brand : const Color(0xFFE0E0E0),
-        borderRadius: BorderRadius.circular(8),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8),
-          child: Center(
-            child: Text(
-              label,
-              style: GoogleFonts.manrope(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: enabled ? Colors.white : const Color(0xFF8A8A8A),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CartButton extends StatelessWidget {
-  final StoreMockCatalogItem item;
-  final bool enabled;
-  const _CartButton({required this.item, required this.enabled});
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: StoreMockState.instance,
-      builder: (context, _) {
-        final store = StoreMockState.instance;
-        final quantity = store.quantityFor(item.id);
-        final max = store.maxQuantityFor(item);
-        if (quantity == 0) {
-          return _AddButton(
-            label: enabled ? 'Add' : 'Sold out',
-            onTap: enabled && max > 0 ? () => store.addToCart(item) : null,
-          );
-        }
-        final textStyle = GoogleFonts.manrope(
-          fontSize: 15,
-          fontWeight: FontWeight.w600,
-          color: Colors.white,
-        );
-        Widget control(IconData icon, VoidCallback? onTap) => SizedBox(
-              width: 40,
-              child: InkWell(
-                onTap: onTap,
-                borderRadius: BorderRadius.circular(8),
-                child: Icon(icon,
-                    size: 16,
-                    color: onTap == null ? Colors.white54 : Colors.white),
-              ),
-            );
-        return Container(
-          height: 40,
-          decoration: BoxDecoration(
-            color: MkColors.brand,
-            borderRadius: BorderRadius.circular(8),
-            boxShadow: const [
-              BoxShadow(color: Color(0x96FA3F5E), blurRadius: 8),
-            ],
-          ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: Row(
-              children: [
-                control(LucideIcons.minus,
-                    () => store.updateQuantity(item.id, quantity - 1)),
-                Expanded(
-                  child: Text('$quantity',
-                      textAlign: TextAlign.center, style: textStyle),
-                ),
-                control(
-                  LucideIcons.plus,
-                  quantity >= max
-                      ? null
-                      : () => store.updateQuantity(item.id, quantity + 1),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-// ─────────────────────────── Staggered listing (Home redesign) ───────────────────────────
-
-/// Promo tile shown between listings in the staggered grid. The Figma frame
-/// reuses one placeholder copy on all three photos, so each photo gets copy
-/// that matches it.
 class MkPromoTile {
   final String image;
   final String title;
@@ -2509,7 +2749,7 @@ class MkStaggeredGrid extends StatelessWidget {
     if (promos.isNotEmpty && items.isNotEmpty) right.add(promoTile());
     for (var i = 0; i < items.length; i++) {
       final col = i.isEven ? left : right;
-      col.add(MkCompactProductCard(item: items[i]));
+      col.add(MkProductCard(item: items[i]));
       // Follow each listing with a promo in the same column until they run
       // out: left = P0, promo, P2…; right = promo, P1, promo, P3…
       if (promo < promos.length) col.add(promoTile());

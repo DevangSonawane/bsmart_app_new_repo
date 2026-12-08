@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
+import 'package:get_thumbnail_video/video_thumbnail.dart';
+import 'package:get_thumbnail_video/index.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:math' as math;
 import 'package:extended_image/extended_image.dart';
@@ -3243,15 +3244,17 @@ class _CreateEditPreviewScreenState extends State<CreateEditPreviewScreen>
       return const AssetImage('assets/images/dashboard_sample.png');
     }
     if (_isVideoMedia(_currentMedia)) {
-      final bytes = await VideoThumbnail.thumbnailData(
-        video: path,
-        imageFormat: ImageFormat.JPEG,
-        quality: 70,
-      );
-      if (bytes != null) {
+      try {
+        final bytes = await VideoThumbnail.thumbnailData(
+          video: path,
+          imageFormat: ImageFormat.JPEG,
+          quality: 70,
+        );
         return MemoryImage(bytes);
+      } catch (e) {
+        debugPrint('Video thumbnail failed: $e');
+        return const AssetImage('assets/images/dashboard_sample.png');
       }
-      return const AssetImage('assets/images/dashboard_sample.png');
     }
     return FileImage(File(path));
   }
@@ -6395,15 +6398,17 @@ class _PerImageEditPageState extends State<_PerImageEditPage> {
       return const AssetImage('assets/images/dashboard_sample.png');
     }
     if (_isVideoMedia(widget.media)) {
-      final bytes = await VideoThumbnail.thumbnailData(
-        video: path,
-        imageFormat: ImageFormat.JPEG,
-        quality: 70,
-      );
-      if (bytes != null) {
+      try {
+        final bytes = await VideoThumbnail.thumbnailData(
+          video: path,
+          imageFormat: ImageFormat.JPEG,
+          quality: 70,
+        );
         return MemoryImage(bytes);
+      } catch (e) {
+        debugPrint('Video thumbnail failed: $e');
+        return const AssetImage('assets/images/dashboard_sample.png');
       }
-      return const AssetImage('assets/images/dashboard_sample.png');
     }
     return FileImage(File(path));
   }

@@ -1977,6 +1977,22 @@ class _VerificationOtpDialogState extends State<_VerificationOtpDialog> {
   int _cooldown = 0;
   Timer? _timer;
 
+  /// Delivery channel for phone codes: 'sms' (default) or 'whatsapp'.
+  /// Ignored for email verification.
+  String _channel = 'sms';
+
+  bool get _isPhone => widget.type == 'phone';
+  bool get _isWhatsApp => _isPhone && _channel == 'whatsapp';
+
+  void _switchChannel() {
+    if (_loading) return;
+    setState(() => _channel = _isWhatsApp ? 'sms' : 'whatsapp');
+    for (final controller in _otpControllers) {
+      controller.clear();
+    }
+    _sendOtp();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -2023,6 +2039,7 @@ class _VerificationOtpDialogState extends State<_VerificationOtpDialog> {
     try {
       await _accountVerificationApi.send(
         type: widget.type,
+        channel: _isPhone ? _channel : null,
       );
       if (!mounted) return;
       setState(() => _sent = true);
@@ -2241,13 +2258,17 @@ class _VerificationOtpDialogState extends State<_VerificationOtpDialog> {
               ),
               Center(
                 child: Text(
-                  'Sending OTP…',
+                  _isWhatsApp ? 'Sending OTP on WhatsApp…' : 'Sending OTP…',
                   style: TextStyle(fontSize: 13, color: muted),
                 ),
               ),
             ] else ...[
               Text(
-                'Code sent. Enter the 6-digit code to confirm.',
+                _isWhatsApp
+                    ? 'Code sent on WhatsApp. Tap "Copy code" in the message, then enter the 6-digit code here. It expires in 10 minutes.'
+                    : _isPhone
+                        ? 'Code sent by SMS. Enter the 6-digit code to confirm.'
+                        : 'Code sent. Enter the 6-digit code to confirm.',
                 style: TextStyle(
                   fontSize: 12,
                   color: muted,
@@ -2291,6 +2312,25 @@ class _VerificationOtpDialogState extends State<_VerificationOtpDialog> {
                   icon: const Icon(LucideIcons.refreshCw, size: 14),
                   label: Text(
                     _cooldown > 0 ? 'Resend in ${_cooldown}s' : 'Resend',
+                  ),
+                ),
+              ),
+            ],
+            if (_isPhone) ...[
+              const SizedBox(height: 6),
+              Center(
+                child: TextButton.icon(
+                  onPressed: _loading ? null : _switchChannel,
+                  icon: Icon(
+                    _isWhatsApp
+                        ? LucideIcons.messageSquare
+                        : LucideIcons.messageCircle,
+                    size: 14,
+                  ),
+                  label: Text(
+                    _isWhatsApp
+                        ? 'Send by SMS instead'
+                        : 'Send on WhatsApp instead',
                   ),
                 ),
               ),

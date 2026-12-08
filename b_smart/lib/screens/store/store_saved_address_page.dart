@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'shared/marketplace_creator_page.dart';
 import 'shared/marketplace_detail_widgets.dart';
+import 'shared/marketplace_detail_cards.dart';
 import 'shared/marketplace_figma_home.dart';
 import 'shared/store_shared_widgets.dart';
 import 'store_address_book.dart';
@@ -160,6 +161,30 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: MkDetail.pageBg,
+      // Figma "Address": add button pinned at the bottom (manage mode).
+      bottomNavigationBar: widget.selectMode
+          ? null
+          : AnimatedBuilder(
+              animation: StoreAddressBook.instance,
+              builder: (context, _) => StoreAddressBook.instance.addresses
+                      .isEmpty
+                  ? const SizedBox.shrink()
+                  : Container(
+                      padding: EdgeInsets.fromLTRB(16, 8, 16,
+                          MediaQuery.paddingOf(context).bottom + 8),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        boxShadow: [
+                          BoxShadow(color: Color(0x33000000), blurRadius: 5)
+                        ],
+                      ),
+                      child: MkPrimaryButton(
+                        label: 'Add more address',
+                        icon: LucideIcons.plus,
+                        onTap: () => _openForm(),
+                      ),
+                    ),
+            ),
       body: Column(
         children: [
           MkTopBar(title: widget.selectMode ? 'Select Location' : 'Address'),
@@ -200,10 +225,7 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text('Saved Addresses',
-                          style: GoogleFonts.sourceSans3(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w600,
-                              color: MkColors.ink)),
+                          style: mkSegoe(18, weight: FontWeight.w600)),
                       const SizedBox(height: 16),
                       for (final a in all) ...[
                         _AddressCard(
@@ -230,10 +252,7 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text('Default Address',
-                          style: GoogleFonts.roboto(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w500,
-                              color: MkColors.ink)),
+                          style: mkSegoe(18, weight: FontWeight.w600)),
                       const SizedBox(height: 16),
                       _AddressCard(
                         address: defaultAddress,
@@ -245,15 +264,10 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
                             ? null
                             : () => _confirmDelete(defaultAddress),
                       ),
-                      const SizedBox(height: 8),
-                      _AddMore(onTap: () => _openForm()),
                       if (others.isNotEmpty) ...[
                         const SizedBox(height: 24),
                         Text('Other Address',
-                            style: GoogleFonts.roboto(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w500,
-                                color: MkColors.ink)),
+                            style: mkSegoe(18, weight: FontWeight.w600)),
                         const SizedBox(height: 16),
                         for (final a in others) ...[
                           _AddressCard(
@@ -294,7 +308,7 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
                               child: TextField(
                                 onChanged: (v) =>
                                     setState(() => _query = v.trim()),
-                                style: GoogleFonts.roboto(fontSize: 14),
+                                style: GoogleFonts.notoSans(fontSize: 14),
                                 decoration: InputDecoration(
                                   isDense: true,
                                   filled: false,
@@ -303,7 +317,7 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
                                   focusedBorder: InputBorder.none,
                                   contentPadding: EdgeInsets.zero,
                                   hintText: 'Search Location',
-                                  hintStyle: GoogleFonts.roboto(
+                                  hintStyle: GoogleFonts.notoSans(
                                       fontSize: 14, color: MkDetail.text2),
                                 ),
                               ),
@@ -335,7 +349,7 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
                                       size: 22, color: MkColors.brand),
                               const SizedBox(width: 9),
                               Text('Use my current location',
-                                  style: GoogleFonts.roboto(
+                                  style: GoogleFonts.notoSans(
                                       fontSize: 14, color: MkColors.brand)),
                             ],
                           ),
@@ -372,7 +386,7 @@ class _AddMore extends StatelessWidget {
               padding: EdgeInsets.zero, foregroundColor: MkColors.brand),
           icon: const Icon(LucideIcons.plus, size: 22),
           label: Text('Add more address',
-              style: GoogleFonts.roboto(
+              style: GoogleFonts.notoSans(
                   fontSize: 14, fontWeight: FontWeight.w500)),
         ),
       );
@@ -398,7 +412,7 @@ class _AddressCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final muted = GoogleFonts.roboto(
+    final muted = GoogleFonts.notoSans(
         fontSize: 14,
         color: MkDetail.text2.withValues(alpha: 0.75),
         height: 1.4);
@@ -449,10 +463,7 @@ class _AddressCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(address.label,
-                      style: GoogleFonts.roboto(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
-                          color: MkColors.ink)),
+                      style: mkSegoe(18, weight: FontWeight.w600)),
                 ),
                 if (compactActions)
                   GestureDetector(
@@ -460,7 +471,7 @@ class _AddressCard extends StatelessWidget {
                     child: Row(
                       children: [
                         Text('Edit',
-                            style: GoogleFonts.roboto(
+                            style: GoogleFonts.notoSans(
                                 fontSize: 16,
                                 fontWeight: FontWeight.w500,
                                 color: MkColors.ink)),
@@ -481,7 +492,7 @@ class _AddressCard extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(address.name,
-                style: GoogleFonts.roboto(fontSize: 14, color: MkColors.ink)),
+                style: GoogleFonts.notoSans(fontSize: 14, color: MkColors.ink)),
             const SizedBox(height: 8),
             Text(address.line1, style: muted),
             const SizedBox(height: 8),
@@ -498,7 +509,7 @@ class _AddressCard extends StatelessWidget {
                 TextSpan(
                     text: address.phone,
                     style:
-                        GoogleFonts.roboto(fontSize: 14, color: MkColors.ink)),
+                        GoogleFonts.notoSans(fontSize: 14, color: MkColors.ink)),
               ])),
             ],
           ],
@@ -608,7 +619,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
 
   InputDecoration _deco(String hint) => InputDecoration(
         hintText: hint,
-        hintStyle: GoogleFonts.roboto(fontSize: 16, color: MkDetail.text2),
+        hintStyle: GoogleFonts.notoSans(fontSize: 16, color: MkDetail.text2),
         filled: true,
         fillColor: const Color(0xFFE1E7E7),
         contentPadding:
@@ -633,7 +644,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(label,
-                style: GoogleFonts.roboto(
+                style: GoogleFonts.notoSans(
                     fontSize: 16,
                     fontWeight: FontWeight.w500,
                     color: MkColors.ink)),
@@ -646,7 +657,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
   @override
   Widget build(BuildContext context) {
     final isNew = widget.initial == null || widget.initial!.id.isEmpty;
-    final text = GoogleFonts.roboto(fontSize: 16, color: MkColors.ink);
+    final text = GoogleFonts.notoSans(fontSize: 16, color: MkColors.ink);
     return Padding(
       padding:
           EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
@@ -674,7 +685,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
                 children: [
                   Expanded(
                     child: Text(isNew ? 'Add Address' : 'Edit Address',
-                        style: GoogleFonts.sourceSans3(
+                        style: GoogleFonts.notoSans(
                             fontSize: 20,
                             fontWeight: FontWeight.w600,
                             color: MkColors.ink)),

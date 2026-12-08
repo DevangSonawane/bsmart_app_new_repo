@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:video_player/video_player.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
+import 'package:get_thumbnail_video/video_thumbnail.dart';
+import 'package:get_thumbnail_video/index.dart';
 import 'package:photo_manager/photo_manager.dart';
 import '../models/media_model.dart';
 import '../services/supabase_service.dart';
@@ -1010,12 +1011,17 @@ class _VideoFramePickerSheetState extends State<_VideoFramePickerSheet> {
 
   Future<void> _useThisFrame() async {
     final ms = _posMs.toInt();
-    final bytes = await VideoThumbnail.thumbnailData(
-      video: widget.videoPath,
-      imageFormat: ImageFormat.JPEG,
-      timeMs: ms,
-      quality: 85,
-    );
+    Uint8List? bytes;
+    try {
+      bytes = await VideoThumbnail.thumbnailData(
+        video: widget.videoPath,
+        imageFormat: ImageFormat.JPEG,
+        timeMs: ms,
+        quality: 85,
+      );
+    } catch (e) {
+      debugPrint('[ReelDetails] use-this-frame failed: $e');
+    }
     if (!mounted) return;
     if (bytes == null || bytes.isEmpty) {
       Navigator.pop(context);

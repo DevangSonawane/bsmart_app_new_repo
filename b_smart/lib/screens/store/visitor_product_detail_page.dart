@@ -8,15 +8,14 @@ import '../../api/phase2_store_api.dart';
 import '../../utils/url_helper.dart';
 import '../chat_conversation_screen.dart';
 import '../messaging_screen.dart';
+import 'shared/marketplace_detail_cards.dart';
 import 'shared/marketplace_detail_widgets.dart';
 import 'shared/marketplace_figma_home.dart';
 import 'shared/marketplace_people_section.dart';
 import 'shared/store_money.dart';
-import 'shared/store_shared_widgets.dart';
 import 'store_address_book.dart';
 import 'store_models.dart';
 import 'store_saved_address_page.dart';
-import 'store_wishlist.dart';
 import 'visitor_product_reviews_page.dart';
 
 class VisitorProductDetailData {
@@ -300,6 +299,7 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
   @override
   void dispose() {
     StoreMockState.instance.removeListener(_syncQuantityFromCart);
+    _galleryController.dispose();
     super.dispose();
   }
 
@@ -556,6 +556,15 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
     Share.share(text);
   }
 
+  final PageController _galleryController = PageController();
+  int _galleryIndex = 0;
+
+  void _jumpToImage(int i) {
+    if (!_galleryController.hasClients) return;
+    _galleryController.animateToPage(i,
+        duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+  }
+
   @override
   Widget build(BuildContext context) {
     final product = VisitorProductDetailData(item: _item);
@@ -565,13 +574,12 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
     final address = StoreAddressBook.instance.selected;
     final mrp = _mrp;
     final discount = _discountPct;
-    final isNew = () {
-      final created = DateTime.tryParse(
-          '${_item.raw['created_at'] ?? _item.raw['createdAt'] ?? ''}');
-      return created != null && DateTime.now().difference(created).inDays <= 30;
-    }();
     final rating = _ratingValue ?? 0;
     final top = MediaQuery.of(context).padding.top;
+    final images = _galleryImages;
+    final cover = images.isNotEmpty ? images.first : _item.imageUrl;
+    final colors = _colors.toList();
+    final sizes = _sizes.toList();
 
     final accordion = <MkAccordionEntry>[
       if (_specifications.isNotEmpty)
@@ -584,48 +592,172 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
       MkAccordionEntry('Return Policy', body: _returnPolicy),
     ];
 
+    Future<void> addToCart() async {
+      await _addToCart(openCart: false);
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Added to cart')),
+      );
+    }
+
+    const gap = SizedBox(height: 16);
+    Widget pad(Widget child) =>
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
+
     return Scaffold(
       backgroundColor: MkDetail.pageBg,
+      bottomNavigationBar: MkStickyActionBar(
+        secondaryLabel: 'Add to cart',
+        onSecondary: isOutOfStock ? null : addToCart,
+        primaryLabel: isOutOfStock ? 'Out of stock' : 'Buy Now',
+        onPrimary: isOutOfStock ? null : () => _addToCart(openCart: true),
+      ),
       body: ListView(
-        padding:
-            EdgeInsets.only(bottom: MediaQuery.of(context).padding.bottom + 24),
+        padding: const EdgeInsets.only(bottom: 24),
         children: [
-          // Gallery + thumbnails (white block under the status bar).
+          // Full-bleed gallery under the status bar (node 992:26796).
           Container(
             color: Colors.white,
             padding: EdgeInsets.only(top: top),
-            child: _MkGallery(
-              images: _galleryImages,
+            child: MkDetailGallery(
+              images: images,
               productId: _item.id,
+              controller: _galleryController,
+              index: _galleryIndex,
+              onPageChanged: (i) => setState(() => _galleryIndex = i),
               onBack: () => Navigator.of(context).maybePop(),
               onShare: _share,
             ),
           ),
-          if (_colors.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            MkWhiteSection(
-              child: _MkColorPicker(
-                colors: _colors.toList(),
-                selected: _selectedColor,
-                onSelected: (c) {
-                  setState(() => _selectedColor = c);
-                  _onVariantChanged();
-                },
-              ),
-            ),
+          gap,
+          if (colors.isNotEmpty) ...[
+            pad(MkThumbStripCard(
+              label: 'Color',
+              value: _selectedColor == null
+                  ? 'Select'
+                  : mkColorLabel(_selectedColor!),
+              thumbs: [
+                for (var i = 0; i < colors.length; i++)
+                  MkThumb(
+                    images.isEmpty ? cover : images[i % images.length],
+                    mkColorLabel(colors[i]),
+                    swatch: mkParseColor(colors[i]),
+                  ),
+              ],
+              selected: colors.indexOf(_selectedColor ?? ''),
+              onSelected: (i) {
+                setState(() => _selectedColor = colors[i]);
+                if (images.length > 1) _jumpToImage(i % images.length);
+                _onVariantChanged();
+              },
+            )),
+            gap,
+          ] else if (images.length > 1) ...[
+            pad(MkThumbStripCard(
+              thumbs: [
+                for (var i = 0; i < images.length; i++)
+                  MkThumb(images[i], 'Photo ${i + 1}'),
+              ],
+              selected: _galleryIndex,
+              onSelected: _jumpToImage,
+            )),
+            gap,
           ],
-          const SizedBox(height: 16),
-          MkWhiteSection(
+          // Title card (node 992:26664).
+          pad(MkCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  product.title,
-                  style: GoogleFonts.sourceSans3(
-                    fontSize: 20,
-                    color: MkColors.ink,
-                    height: 1.4,
-                  ),
+                if (product.category.trim().isNotEmpty) ...[
+                  Text(product.category.trim().toUpperCase(),
+                      style: mkSegoe(14,
+                          weight: FontWeight.w600,
+                          color: const Color(0xFFF7250F))),
+                  const SizedBox(height: 10),
+                ],
+                Text(product.title,
+                    style: mkSegoe(20, weight: FontWeight.w600, height: 1.4)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    GestureDetector(
+                      onTap: () => setState(() => _detailTab = 1),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          MkStars(rating: rating, size: 18),
+                          const SizedBox(width: 10),
+                          Text.rich(
+                            TextSpan(children: [
+                              TextSpan(
+                                  text: rating.toStringAsFixed(1),
+                                  style: mkSegoe(14,
+                                      color: const Color(0xFF272B36))),
+                              TextSpan(
+                                  text: ' ($_reviewsCount Reviews)',
+                                  style: mkSegoe(14,
+                                      color: const Color(0xFF747883))),
+                            ]),
+                            style: const TextStyle(
+                                decoration: TextDecoration.underline,
+                                decorationStyle: TextDecorationStyle.dotted),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      height: 24,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: isOutOfStock
+                            ? const Color(0xFFFFD6DC)
+                            : const Color(0xFFD6FCE0),
+                        borderRadius: BorderRadius.circular(61),
+                      ),
+                      child: Text(
+                        isOutOfStock ? 'Out of Stock' : 'In Stock',
+                        style: GoogleFonts.notoSans(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
+                            color: isOutOfStock
+                                ? const Color(0xFF8A0017)
+                                : const Color(0xFF034214)),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(_displayPrice,
+                        style: mkSegoe(24, weight: FontWeight.w600)),
+                    if (mrp != null)
+                      Text(formatStoreMoney(mrp),
+                          style: mkSegoe(16,
+                              color: const Color(0xFF272B36),
+                              decoration: TextDecoration.lineThrough)),
+                    if (discount != null)
+                      Container(
+                        height: 24,
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(4.7),
+                          border: Border.all(
+                              color: const Color(0xFF00BD32), width: 0.5),
+                        ),
+                        child: Text('$discount% OFF',
+                            style: mkSegoe(14,
+                                color: const Color(0xFF00BD32), height: 1)),
+                      ),
+                  ],
                 ),
                 if (creator != null) ...[
                   const SizedBox(height: 10),
@@ -633,104 +765,20 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
                     onTap: () => mkOpenCreatorStore(context, creator),
                     child: Text.rich(
                       TextSpan(children: [
-                        const TextSpan(text: 'Sold by '),
                         TextSpan(
-                          text: creator.name,
-                          style: const TextStyle(
-                              decoration: TextDecoration.underline),
-                        ),
+                            text: 'Sold by ',
+                            style: mkSegoe(14,
+                                color: const Color(0xFF555964), height: 1.4)),
+                        TextSpan(
+                            text: creator.name,
+                            style: mkSegoe(14,
+                                color: const Color(0xFF272B36),
+                                height: 1.4,
+                                decoration: TextDecoration.underline)),
                       ]),
-                      style: GoogleFonts.roboto(
-                          fontSize: 12, color: MkDetail.grey),
                     ),
                   ),
                 ],
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 11,
-                  runSpacing: 8,
-                  children: [
-                    MkPillTag(
-                      label: isOutOfStock ? 'Out of Stock' : 'In Stock',
-                      background: isOutOfStock
-                          ? const Color(0xFFFFD6DC)
-                          : const Color(0xFFB5FAC8),
-                      foreground: isOutOfStock
-                          ? const Color(0xFF8A0017)
-                          : const Color(0xFF034214),
-                    ),
-                    if (product.category.trim().isNotEmpty)
-                      MkPillTag(
-                        label: product.category,
-                        background: const Color(0xFFF9E0DD),
-                        foreground: const Color(0xFFF7250F),
-                      ),
-                    if (isNew)
-                      const MkPillTag(
-                        label: 'New',
-                        background: Color(0xFFF4E3AA),
-                        foreground: Color(0xFF564003),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                GestureDetector(
-                  onTap: () => setState(() => _detailTab = 1),
-                  child: Row(
-                    children: [
-                      MkStars(rating: rating, size: 20),
-                      const SizedBox(width: 6),
-                      Text(rating.toStringAsFixed(1),
-                          style: GoogleFonts.roboto(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: MkDetail.text2)),
-                      const SizedBox(width: 2),
-                      Text('($_reviewsCount Reviews)',
-                          style: GoogleFonts.roboto(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: MkDetail.grey2)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Text(_displayPrice,
-                        style: GoogleFonts.sourceSans3(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: MkColors.ink)),
-                    if (mrp != null) ...[
-                      const SizedBox(width: 4),
-                      Text(formatStoreMoney(mrp),
-                          style: GoogleFonts.manrope(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w300,
-                              color: MkColors.ink,
-                              decoration: TextDecoration.lineThrough)),
-                    ],
-                    if (discount != null) ...[
-                      const SizedBox(width: 4),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 3, vertical: 3),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4.7),
-                          border: Border.all(
-                              color: const Color(0xFF00BD32)
-                                  .withValues(alpha: 0.3)),
-                        ),
-                        child: Text('$discount% OFF',
-                            style: GoogleFonts.roboto(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                color: const Color(0xFF00BD32))),
-                      ),
-                    ],
-                  ],
-                ),
                 if (_highlights.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Wrap(
@@ -738,144 +786,92 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
                     runSpacing: 8,
                     children: [
                       for (final h in _highlights.take(6))
-                        MkHighlightChip(label: h),
+                        MkSparkChip(label: h),
                     ],
                   ),
                 ],
               ],
             ),
-          ),
-          const SizedBox(height: 16),
-          MkWhiteSection(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (_sizes.isNotEmpty) ...[
-                  Text(_sizeLabel,
-                      style: GoogleFonts.roboto(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w500,
-                          color: MkColors.ink)),
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    height: 86,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _sizes.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 13),
-                      itemBuilder: (context, i) {
-                        final size = _sizes.elementAt(i);
-                        final price = _priceForSize(size) ?? _displayPriceValue;
-                        return _MkVariantCard(
-                          label: size,
-                          price: formatStoreMoney(price),
-                          mrp: mrp != null && mrp > price
-                              ? formatStoreMoney(mrp)
-                              : null,
-                          selected: _selectedSize == size,
-                          onTap: () {
-                            setState(() => _selectedSize = size);
-                            _onVariantChanged();
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 15),
-                ],
-                MkQuantityBox(
-                  quantity: _quantity,
-                  onMinus: isOutOfStock || _quantity <= 1
-                      ? null
-                      : () => _setQuantity(_quantity - 1),
-                  onPlus: isOutOfStock || _quantity >= maxQuantity
-                      ? null
-                      : () => _setQuantity(_quantity + 1),
-                  total: formatStoreMoney(_displayPriceValue * _quantity),
+          )),
+          gap,
+          // Variant list + quantity (node 992:27196).
+          pad(MkVariantCard(
+            title: sizes.isEmpty ? '' : 'Select $_sizeLabel',
+            options: [
+              for (final s in sizes)
+                MkVariantOption(
+                  s,
+                  formatStoreMoney(_priceForSize(s) ?? _displayPriceValue),
+                  cover,
                 ),
-                const SizedBox(height: 15),
-                MkAddressRow(
-                  label: address == null
-                      ? null
-                      : '${address.name} - ${address.city} ${address.pincode}',
-                  onTap: _pickAddress,
-                ),
-                const SizedBox(height: 15),
-                MkPrimaryButton(
-                  label: isOutOfStock ? 'Out of stock' : 'Buy Now',
-                  icon: LucideIcons.zap,
-                  onTap: isOutOfStock ? null : () => _addToCart(openCart: true),
-                ),
-                const SizedBox(height: 16),
-                MkPrimaryButton(
-                  label: 'Add to cart',
-                  icon: LucideIcons.shoppingCart,
-                  outlined: true,
-                  onTap: isOutOfStock
-                      ? null
-                      : () async {
-                          await _addToCart(openCart: false);
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Added to cart')),
-                          );
-                        },
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  height: 42,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    children: [
-                      MkInfoBadge(
-                          icon: LucideIcons.truck,
-                          label: 'Dispatched in $_dispatchLabel'),
-                      const SizedBox(width: 10),
-                      const MkInfoBadge(
-                          icon: LucideIcons.shieldCheck,
-                          label: 'Secure checkout'),
-                      const SizedBox(width: 10),
-                      MkInfoBadge(
-                          icon: LucideIcons.refreshCcw, label: _returnPolicy),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+            ],
+            selected: _selectedSize == null ? null : sizes.indexOf(_selectedSize!),
+            onSelected: (i) {
+              setState(() => _selectedSize = sizes[i]);
+              _onVariantChanged();
+            },
+            quantity: _quantity,
+            onMinus: isOutOfStock || _quantity <= 1
+                ? null
+                : () => _setQuantity(_quantity - 1),
+            onPlus: isOutOfStock || _quantity >= maxQuantity
+                ? null
+                : () => _setQuantity(_quantity + 1),
+            trailing: _selectedSize ??
+                formatStoreMoney(_displayPriceValue * _quantity),
+          )),
+          gap,
+          // Address + trust badges (node 1111:22663).
+          pad(MkDeliveryCard(
+            address: address == null
+                ? null
+                : '${address.pincode} - ${[address.city, address.name].where((e) => e.trim().isNotEmpty).join(', ')}',
+            onChange: _pickAddress,
+            badges: [
+              (MkDeliveryCard.truck, 'Dispatched in $_dispatchLabel'),
+              (MkDeliveryCard.shield, 'Secure checkout'),
+              (MkDeliveryCard.replacement, _returnPolicy),
+            ],
+          )),
+          if (creator != null) ...[
+            gap,
+            pad(MkCard(
+              child: _MkSellerCard(
+                creator: creator,
+                chatBusy: _openingChat,
+                onTap: () => mkOpenCreatorStore(context, creator),
+                onChat: _openChat,
+              ),
+            )),
+          ],
           if (_similarItems.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            MkWhiteSection(
+            gap,
+            Container(
+              color: Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text('Similar Products',
-                              style: GoogleFonts.sourceSans3(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w600,
-                                  color: MkColors.ink)),
-                        ),
-                        GestureDetector(
-                          onTap: () =>
-                              openStoreSearch(context, query: product.category),
-                          child: Text('See All',
-                              style: GoogleFonts.roboto(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: const Color(0xFFFA3F5E))),
-                        ),
-                      ],
-                    ),
-                  ),
+                  pad(Row(
+                    children: [
+                      Expanded(
+                        child: Text('Similar Products',
+                            style: mkSegoe(20, weight: FontWeight.w600)),
+                      ),
+                      GestureDetector(
+                        onTap: () =>
+                            openStoreSearch(context, query: product.category),
+                        child: Text('See All',
+                            style: GoogleFonts.notoSans(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w500,
+                                color: MkColors.brand)),
+                      ),
+                    ],
+                  )),
                   const SizedBox(height: 16),
                   SizedBox(
-                    height: 262,
+                    height: 345,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -884,7 +880,7 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
                       separatorBuilder: (_, __) => const SizedBox(width: 16),
                       itemBuilder: (context, i) => SizedBox(
                         width: 197,
-                        child: MkCompactProductCard(item: _similarItems[i]),
+                        child: MkProductCard(item: _similarItems[i]),
                       ),
                     ),
                   ),
@@ -892,7 +888,6 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
               ),
             ),
           ],
-          const SizedBox(height: 16),
           MkUnderlineTabs(
             labels: const ['Overview', 'Ratings & Reviews', 'FAQs'],
             selected: _detailTab,
@@ -920,15 +915,6 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
                           const SizedBox(height: 16),
                         ],
                         MkAccordion(entries: accordion),
-                        if (creator != null) ...[
-                          const SizedBox(height: 16),
-                          _MkSellerCard(
-                            creator: creator,
-                            chatBusy: _openingChat,
-                            onTap: () => mkOpenCreatorStore(context, creator),
-                            onChat: _openChat,
-                          ),
-                        ],
                       ],
                     ),
                 },
@@ -941,340 +927,8 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
   }
 }
 
-class _MkGallery extends StatefulWidget {
-  final List<String> images;
-  final String productId;
-  final VoidCallback onBack;
-  final VoidCallback onShare;
-  const _MkGallery({
-    required this.images,
-    required this.productId,
-    required this.onBack,
-    required this.onShare,
-  });
-
-  @override
-  State<_MkGallery> createState() => _MkGalleryState();
-}
-
-class _MkGalleryState extends State<_MkGallery> {
-  final _controller = PageController();
-  int _index = 0;
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Widget _circle(Widget child, VoidCallback onTap) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            shape: BoxShape.circle,
-          ),
-          child: Center(child: child),
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final images = widget.images;
-    final count = images.isEmpty ? 1 : images.length;
-    return Column(
-      children: [
-        SizedBox(
-          height: 254,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: images.isEmpty
-                    ? const StoreItemImage(
-                        imageUrl: '',
-                        icon: LucideIcons.package,
-                        fit: BoxFit.cover,
-                      )
-                    : PageView.builder(
-                        controller: _controller,
-                        itemCount: images.length,
-                        onPageChanged: (i) => setState(() => _index = i),
-                        itemBuilder: (context, i) => StoreItemImage(
-                          imageUrl: images[i],
-                          icon: LucideIcons.package,
-                          fit: BoxFit.cover,
-                          debugLabel: 'mk-product-gallery',
-                        ),
-                      ),
-              ),
-              Positioned(
-                left: 16,
-                top: 16,
-                child: _circle(
-                    const Icon(LucideIcons.chevronLeft,
-                        size: 22, color: MkColors.ink),
-                    widget.onBack),
-              ),
-              Positioned(
-                right: 72,
-                top: 16,
-                child: WishlistHeartButton(
-                    productId: widget.productId, size: 40, iconSize: 22),
-              ),
-              Positioned(
-                right: 16,
-                top: 16,
-                child: _circle(
-                    const Icon(LucideIcons.share,
-                        size: 20, color: MkColors.ink),
-                    widget.onShare),
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-          child: LayoutBuilder(builder: (context, c) {
-            final thumbW = (c.maxWidth / count).clamp(24.0, 64.0);
-            final left = count <= 1
-                ? 0.0
-                : (c.maxWidth - thumbW) * (_index / (count - 1));
-            return Container(
-              height: 5,
-              decoration: BoxDecoration(
-                color: MkDetail.pageBg,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Stack(
-                children: [
-                  AnimatedPositioned(
-                    duration: const Duration(milliseconds: 200),
-                    left: left,
-                    top: 0,
-                    bottom: 0,
-                    width: thumbW,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: MkDetail.line,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ),
-        if (images.length > 1)
-          SizedBox(
-            height: 72,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
-              itemCount: images.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 16),
-              itemBuilder: (context, i) => GestureDetector(
-                onTap: () => _controller.animateToPage(i,
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOut),
-                child: Container(
-                  width: 64,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: i == _index
-                          ? MkColors.brand
-                          : const Color(0xFFD0D0D0),
-                    ),
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: StoreItemImage(
-                      imageUrl: images[i],
-                      icon: LucideIcons.image,
-                      fit: BoxFit.cover,
-                      debugLabel: 'mk-product-thumb',
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _MkColorPicker extends StatelessWidget {
-  final List<String> colors;
-  final String? selected;
-  final ValueChanged<String> onSelected;
-  const _MkColorPicker({
-    required this.colors,
-    required this.selected,
-    required this.onSelected,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 62,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: colors.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 16),
-        itemBuilder: (context, i) {
-          final name = colors[i];
-          final isSel = name == selected;
-          final swatch = mkParseColor(name) ?? MkDetail.line;
-          return GestureDetector(
-            onTap: () => onSelected(name),
-            child: Column(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  padding: EdgeInsets.all(isSel ? 2 : 2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                        color: isSel ? MkColors.brand : Colors.transparent),
-                  ),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: swatch,
-                      shape: BoxShape.circle,
-                      border: swatch.computeLuminance() > 0.9
-                          ? Border.all(color: MkDetail.line)
-                          : null,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  mkColorLabel(name),
-                  style: GoogleFonts.roboto(
-                    fontSize: 12,
-                    fontWeight: isSel ? FontWeight.w500 : FontWeight.w400,
-                    color: isSel ? MkColors.ink : MkDetail.text2,
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _MkVariantCard extends StatelessWidget {
-  final String label;
-  final String price;
-  final String? mrp;
-  final bool selected;
-  final VoidCallback onTap;
-  const _MkVariantCard({
-    required this.label,
-    required this.price,
-    required this.mrp,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 139,
-        padding: const EdgeInsets.all(5),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-              color: selected ? MkColors.brand : const Color(0xFFD2D2D2)),
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Stack(
-            children: [
-              if (selected)
-                Positioned(
-                  right: -30,
-                  top: 30,
-                  child: Container(
-                    width: 90,
-                    height: 70,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(colors: [
-                        MkColors.brand.withValues(alpha: 0.28),
-                        MkColors.brand.withValues(alpha: 0),
-                      ]),
-                    ),
-                  ),
-                ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(
-                    height: 33,
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    alignment: Alignment.centerLeft,
-                    decoration: const BoxDecoration(
-                      border: Border(bottom: BorderSide(color: MkDetail.line)),
-                    ),
-                    child: Text(label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.roboto(
-                            fontSize: 16, color: MkColors.ink)),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Row(
-                        children: [
-                          Flexible(
-                            child: Text(price,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.notoSans(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w600,
-                                    color: MkDetail.text2)),
-                          ),
-                          if (mrp != null) ...[
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(mrp!,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: GoogleFonts.roboto(
-                                      fontSize: 14,
-                                      color: MkDetail.grey,
-                                      decoration: TextDecoration.lineThrough)),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
+/// Full-bleed 360pt photo pager with back / wishlist / share buttons and a
+/// frosted progress track (node 992:26796).
 class _MkSellerCard extends StatelessWidget {
   final MkCreator creator;
   final bool chatBusy;
@@ -1311,7 +965,7 @@ class _MkSellerCard extends StatelessWidget {
                         child: Text(creator.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.sourceSans3(
+                            style: GoogleFonts.notoSans(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
                                 color: MkColors.ink)),
@@ -1327,7 +981,7 @@ class _MkSellerCard extends StatelessWidget {
                   Text(creator.subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.roboto(
+                      style: GoogleFonts.notoSans(
                           fontSize: 14, color: const Color(0xFF434343))),
                 ],
               ),

@@ -17,6 +17,10 @@ class AuthLoginOutcome {
   final bool requires2fa;
   final String? email;
   final String? message;
+
+  /// 2FA delivery method reported by the backend when available:
+  /// 'email' | 'sms' | 'whatsapp'.
+  final String? twoFaMethod;
   final model.AuthUser? user;
   final bool dailyRewardGranted;
   final int dailyRewardAmount;
@@ -25,6 +29,7 @@ class AuthLoginOutcome {
     required this.requires2fa,
     this.email,
     this.message,
+    this.twoFaMethod,
     this.user,
     this.dailyRewardGranted = false,
     this.dailyRewardAmount = 0,
@@ -400,6 +405,16 @@ class AuthService {
 
   // ==================== LOGIN METHODS ====================
 
+  String? _extractTwoFaMethod(Map<String, dynamic> data) {
+    final twoFA = data['twoFA'];
+    final raw = data['method'] ??
+        data['two_fa_method'] ??
+        data['twoFAMethod'] ??
+        (twoFA is Map ? twoFA['method'] : null);
+    final method = raw?.toString().trim().toLowerCase();
+    return (method == null || method.isEmpty) ? null : method;
+  }
+
   Future<AuthLoginOutcome> login({
     required String identifier,
     required String password,
@@ -427,6 +442,7 @@ class AuthService {
           requires2fa: true,
           email: (data['email'] ?? identifier).toString(),
           message: data['message']?.toString(),
+          twoFaMethod: _extractTwoFaMethod(data),
         );
       }
 

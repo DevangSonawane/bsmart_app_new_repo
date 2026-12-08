@@ -3,6 +3,7 @@
 // derived from the live marketplace catalog: every listing carries its owner
 // under `user_id` ({_id, full_name, username, avatar_url}).
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -295,7 +296,7 @@ String mkCompactCount(int n) {
 
 // ─────────────────────────── Shared bits ───────────────────────────
 
-TextStyle _title() => GoogleFonts.sourceSans3(
+TextStyle _title() => GoogleFonts.notoSans(
       fontSize: 20,
       fontWeight: FontWeight.w600,
       color: MkColors.ink,
@@ -322,7 +323,7 @@ class MkSectionHeader extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text(
                   'See All',
-                  style: GoogleFonts.roboto(
+                  style: GoogleFonts.notoSans(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFFFA3F5E),
@@ -448,7 +449,7 @@ class MkFavoriteCreators extends StatelessWidget {
                         c.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.sourceSans3(
+                        style: GoogleFonts.notoSans(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: MkColors.ink,
@@ -459,7 +460,7 @@ class MkFavoriteCreators extends StatelessWidget {
                         c.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.roboto(
+                        style: GoogleFonts.notoSans(
                             fontSize: 12, color: MkColors.subtle),
                       ),
                     ],
@@ -599,7 +600,7 @@ class MkCreatorsByCategory extends StatelessWidget {
                 children: [
                   Text(
                     cat.title,
-                    style: GoogleFonts.sourceSans3(
+                    style: GoogleFonts.notoSans(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: MkColors.ink,
@@ -609,7 +610,7 @@ class MkCreatorsByCategory extends StatelessWidget {
                   Text(
                     cat.subtitle,
                     maxLines: 2,
-                    style: GoogleFonts.roboto(
+                    style: GoogleFonts.notoSans(
                       fontSize: 12,
                       color: MkColors.subtle,
                       height: 1.58,
@@ -674,7 +675,7 @@ class MkPopularCreators extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: GoogleFonts.manrope(
+                style: GoogleFonts.notoSans(
                   fontSize: 14,
                   fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
                   color: selected ? const Color(0xFFFA3F5E) : MkColors.ink,
@@ -906,7 +907,7 @@ class MkPostServicesBanner extends StatelessWidget {
           children: [
             Text(
               'Post your Services',
-              style: GoogleFonts.sourceSans3(
+              style: GoogleFonts.notoSans(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
                 color: MkColors.ink,
@@ -915,7 +916,7 @@ class MkPostServicesBanner extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'Reach new customers and earn from your skills on bSmart.',
-              style: GoogleFonts.roboto(fontSize: 12, color: MkColors.body),
+              style: GoogleFonts.notoSans(fontSize: 12, color: MkColors.body),
             ),
             const SizedBox(height: 12),
             MkPillButton(label: 'See Benefits', onTap: onSeeBenefits),
@@ -1020,31 +1021,32 @@ class MkPeopleHeroBanner extends StatelessWidget {
       final k = (c.maxWidth / 402).clamp(0.8, 1.2);
       final artW = 193 * k;
       return SizedBox(
-        height: 197,
+        height: 213,
         child: Stack(
           children: [
             Positioned(
               left: 16,
-              top: 40,
-              width: c.maxWidth - 16 - 17 - artW - 8,
+              top: 44,
+              width: (c.maxWidth - 16 - 16 - artW - 4).clamp(0.0, 186 * k),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Find your people',
-                    style: GoogleFonts.sourceSans3(
-                      fontSize: 18,
+                    'Meet the creators you love.',
+                    style: GoogleFonts.notoSans(
+                      fontSize: 20,
                       fontWeight: FontWeight.w600,
-                      color: MkColors.ink,
+                      color: Colors.black,
+                      height: 1.33,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    'Shop from creators and book specialists on Bsmart',
-                    style: GoogleFonts.roboto(
+                    'Shop curated picks from creators and book experts who inspire you.',
+                    style: GoogleFonts.notoSans(
                       fontSize: 14,
                       color: const Color(0xFF272B36),
-                      height: 1.43,
+                      height: 1.45,
                     ),
                   ),
                 ],
@@ -1052,8 +1054,8 @@ class MkPeopleHeroBanner extends StatelessWidget {
             ),
             // Art block: 193x148 at the frame's (192, 266).
             Positioned(
-              right: 17,
-              top: 20,
+              right: 16,
+              top: 30,
               width: artW,
               height: 148 * k,
               child: FittedBox(
@@ -1069,7 +1071,7 @@ class MkPeopleHeroBanner extends StatelessWidget {
                         height: 148,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.19),
+                            color: Colors.white.withValues(alpha: 0.35),
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -1082,6 +1084,24 @@ class MkPeopleHeroBanner extends StatelessWidget {
                           card(0, 63, 84, const Color(0xFFD6F3F5))),
                       tilted(154.5, 80.5, 0.185,
                           card(2, 63, 84, const Color(0xFFF5F5D6))),
+                      // Hearts from the design (frame-relative 340,140 and
+                      // 241,252 → art-relative).
+                      Positioned(
+                        left: 148,
+                        top: 14,
+                        child: SvgPicture.asset(
+                            'assets/store/marketplace/home/people_heart_blue.svg',
+                            width: 13,
+                            height: 15),
+                      ),
+                      Positioned(
+                        left: 49,
+                        top: 126,
+                        child: SvgPicture.asset(
+                            'assets/store/marketplace/home/people_heart_pink.svg',
+                            width: 16.98,
+                            height: 18.28),
+                      ),
                     ],
                   ),
                 ),

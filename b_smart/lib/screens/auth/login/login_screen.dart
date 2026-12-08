@@ -79,6 +79,7 @@ class _LoginScreenState extends State<LoginScreen>
           password: password,
           email: outcome.email ?? identifier,
           message: outcome.message,
+          method: outcome.twoFaMethod,
         );
       } else {
         await SessionResetService.instance.clearUserSessionState();
@@ -188,6 +189,7 @@ class _LoginScreenState extends State<LoginScreen>
     required String password,
     required String email,
     String? message,
+    String? method,
   }) async {
     final otpController = TextEditingController();
     String? localError;
@@ -245,7 +247,11 @@ class _LoginScreenState extends State<LoginScreen>
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'We sent a 6-digit verification code to $email.',
+                    method == 'whatsapp'
+                        ? 'We sent a 6-digit verification code to your WhatsApp. Tap "Copy code" in the message and paste it below.'
+                        : method == 'sms'
+                            ? 'We sent a 6-digit verification code to your phone by SMS.'
+                            : 'We sent a 6-digit verification code to $email.',
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   if (message != null && message.isNotEmpty) ...[

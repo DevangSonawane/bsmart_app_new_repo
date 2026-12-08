@@ -195,6 +195,15 @@ class _SecurityScreenState extends State<SecurityScreen> {
         'available': _phone.isNotEmpty,
       },
       <String, dynamic>{
+        'key': 'whatsapp',
+        'label': 'WhatsApp OTP',
+        'sublabel': _phone.isNotEmpty
+            ? 'Code sent on WhatsApp to ${_formatPhone(_phone)}'
+            : 'No phone number added',
+        'icon': LucideIcons.messageCircle,
+        'available': _phone.isNotEmpty,
+      },
+      <String, dynamic>{
         'key': 'app',
         'label': 'Authenticator App',
         'sublabel': 'Coming soon — Google/Microsoft Authenticator',
@@ -1288,7 +1297,8 @@ class _SecurityScreenState extends State<SecurityScreen> {
                   ),
                 ),
               ],
-              if (_twoFAMethod == 'sms' && _phone.isEmpty) ...[
+              if ((_twoFAMethod == 'sms' || _twoFAMethod == 'whatsapp') &&
+                  _phone.isEmpty) ...[
                 const SizedBox(height: 10),
                 Container(
                   width: double.infinity,
@@ -1316,7 +1326,7 @@ class _SecurityScreenState extends State<SecurityScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'No phone number on your account. Add one in Profile settings to use SMS OTP.',
+                          'No phone number on your account. Add one in Profile settings to use ${_twoFAMethod == 'whatsapp' ? 'WhatsApp' : 'SMS'} OTP.',
                           style: TextStyle(
                             fontSize: 12,
                             color: isDark
@@ -1958,6 +1968,15 @@ class _TwoFAModalState extends State<_TwoFAModal> {
           throw Exception('A mobile number is required for SMS verification.');
         }
         await SmsApi().sendOtp(phone: phone, purpose: 'two_factor');
+      } else if (_isWhatsApp()) {
+        if (widget.phone.trim().isEmpty) {
+          throw Exception(
+              'A mobile number is required for WhatsApp verification.');
+        }
+        // WhatsApp codes are generated and stored by the backend; the
+        // phone-verification endpoint is the one that accepts a
+        // `channel: 'whatsapp'` and sends to the account's own number.
+        await AccountVerificationApi().send(type: 'phone', channel: 'whatsapp');
       } else {
         final email = widget.email.trim();
         if (email.isEmpty) {
@@ -2004,6 +2023,12 @@ class _TwoFAModalState extends State<_TwoFAModal> {
           otp: otp,
           purpose: 'two_factor',
         );
+      } else if (_isWhatsApp()) {
+        if (widget.phone.trim().isEmpty) {
+          throw Exception(
+              'A mobile number is required for WhatsApp verification.');
+        }
+        await AccountVerificationApi().confirm(type: 'phone', otp: otp);
       } else {
         final email = widget.email.trim();
         if (email.isEmpty) {
@@ -2045,6 +2070,14 @@ class _TwoFAModalState extends State<_TwoFAModal> {
   }
 
   bool _isSms() => widget.method == 'sms';
+  bool _isWhatsApp() => widget.method == 'whatsapp';
+  bool _usesPhone() => _isSms() || _isWhatsApp();
+
+  String _channelLabel() {
+    if (_isWhatsApp()) return 'WhatsApp';
+    if (_isSms()) return 'phone';
+    return 'email';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -2103,7 +2136,7 @@ class _TwoFAModalState extends State<_TwoFAModal> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        _isSms() ? widget.phone : widget.email,
+                        _usesPhone() ? widget.phone : widget.email,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: hintColor),
@@ -2129,8 +2162,8 @@ class _TwoFAModalState extends State<_TwoFAModal> {
             if (_step == 1) ...[
               Text(
                 isEnable
-                    ? 'We\'ll send a verification code to your email to confirm enabling two-factor authentication.'
-                    : 'To disable 2FA, we need to verify your identity first. A code will be sent to your email.',
+                    ? 'We\'ll send a verification code to your ${_channelLabel()} to confirm enabling two-factor authentication.'
+                    : 'To disable 2FA, we need to verify your identity first. A code will be sent to your ${_channelLabel()}.',
                 style: TextStyle(fontSize: 12, color: hintColor, height: 1.35),
               ),
               const SizedBox(height: 14),
@@ -2152,19 +2185,28 @@ class _TwoFAModalState extends State<_TwoFAModal> {
                             Text('Sending…'),
                           ],
                         )
-                      : const Row(
+                      : Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(LucideIcons.mail, size: 14),
-                            SizedBox(width: 8),
-                            Text('Send Verification Code'),
+                            Icon(
+                              _isWhatsApp()
+                                  ? LucideIcons.messageCircle
+                                  : _isSms()
+                                      ? LucideIcons.messageSquare
+                                      : LucideIcons.mail,
+                              size: 14,
+                            ),
+                            const SizedBox(width: 8),
+                            const Text('Send Verification Code'),
                           ],
                         ),
                 ),
               ),
             ] else ...[
               Text(
-                'Enter the 6-digit code sent to your ${_isSms() ? 'phone' : 'email'}',
+                _isWhatsApp()
+                    ? 'Enter the 6-digit code sent to your WhatsApp. Tap "Copy code" in the message and paste it here. It expires in 10 minutes.'
+                    : 'Enter the 6-digit code sent to your ${_channelLabel()}',
                 style: TextStyle(fontSize: 12, color: hintColor, height: 1.35),
               ),
               const SizedBox(height: 12),

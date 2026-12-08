@@ -1,12 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../api/phase2_store_api.dart';
 import 'shared/marketplace_detail_widgets.dart';
+import 'shared/marketplace_detail_cards.dart';
 import 'shared/marketplace_figma_home.dart';
 import 'shared/marketplace_people_section.dart';
 import 'shared/marketplace_tab_sections.dart';
@@ -70,6 +72,11 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
   _Filters _filters = _Filters();
   List<String> _recent = const [];
 
+  /// Figma "Search results": after a search the bar collapses into a
+  /// title with counts; the search icon reopens the field.
+  bool _editing = true;
+  String _summary = '';
+
   @override
   void initState() {
     super.initState();
@@ -84,13 +91,19 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
     final initial = ModalRoute.of(context)?.settings.arguments;
     if (initial is String && initial.trim().isNotEmpty) {
       _controller.text = initial;
+      _editing = false;
       _search();
     } else if (initial is Map) {
       final query = initial['q']?.toString() ?? '';
       final category = initial['category']?.toString() ?? '';
       _controller.text = query;
       if (category.trim().isNotEmpty) _routeCategory = category.trim();
-      if (query.trim().isNotEmpty || category.trim().isNotEmpty) _search();
+      if (query.trim().isNotEmpty || category.trim().isNotEmpty) {
+        // Category browsing keeps the search bar (Figma "Product/Service
+        // category Results"); a text query collapses it into a title.
+        _editing = query.trim().isEmpty;
+        _search();
+      }
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focus.requestFocus();
@@ -166,6 +179,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
     _controller.selection = TextSelection.collapsed(offset: q.length);
     _routeCategory = null;
     _focus.unfocus();
+    _editing = false;
     _search(remember: true);
   }
 
@@ -256,20 +270,34 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
       backgroundColor: Colors.white,
       body: Column(
         children: [
-          _SearchHeader(
-            controller: _controller,
-            focusNode: _focus,
-            onChanged: (_) {
-              _routeCategory = null;
-              _scheduleSearch();
-            },
-            onSubmitted: (q) => _runQuery(q),
-            onClear: () {
-              _controller.clear();
-              _routeCategory = null;
-              _search();
-            },
-          ),
+          if (_results != null && !_editing)
+            _ResultsTitleHeader(
+              title: _activeQuery.isNotEmpty
+                  ? _activeQuery
+                  : (_routeCategory ?? _filters.category ?? 'Results'),
+              summary: _summary,
+              onSearch: () {
+                setState(() => _editing = true);
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted) _focus.requestFocus();
+                });
+              },
+            )
+          else
+            _SearchHeader(
+              controller: _controller,
+              focusNode: _focus,
+              onChanged: (_) {
+                _routeCategory = null;
+                _scheduleSearch();
+              },
+              onSubmitted: (q) => _runQuery(q),
+              onClear: () {
+                _controller.clear();
+                _routeCategory = null;
+                _search();
+              },
+            ),
           Expanded(
             child: _results == null ? _buildIdle() : _buildResults(),
           ),
@@ -296,7 +324,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
               ),
             ),
             child: Text(label,
-                style: GoogleFonts.roboto(
+                style: GoogleFonts.notoSans(
                     fontSize: 14,
                     color: _scope == s ? MkColors.brand : MkColors.ink)),
           ),
@@ -320,7 +348,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
             children: [
               Expanded(
                 child: Text('Recent Searches',
-                    style: GoogleFonts.sourceSans3(
+                    style: GoogleFonts.notoSans(
                         fontSize: 20,
                         fontWeight: FontWeight.w600,
                         color: MkColors.ink)),
@@ -328,7 +356,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
               GestureDetector(
                 onTap: _clearRecent,
                 child: Text('Clear All',
-                    style: GoogleFonts.roboto(
+                    style: GoogleFonts.notoSans(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: MkColors.brand)),
@@ -353,7 +381,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(q,
-                          style: GoogleFonts.roboto(
+                          style: GoogleFonts.notoSans(
                               fontSize: 16, color: MkColors.ink)),
                     ),
                     GestureDetector(
@@ -376,7 +404,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
         if (trending.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text('Trending Now',
-              style: GoogleFonts.sourceSans3(
+              style: GoogleFonts.notoSans(
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
                   color: MkColors.ink)),
@@ -402,7 +430,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                         const Icon(LucideIcons.trendingUp, size: 16),
                         const SizedBox(width: 8),
                         Text(t,
-                            style: GoogleFonts.roboto(
+                            style: GoogleFonts.notoSans(
                                 fontSize: 12, color: MkColors.ink)),
                       ],
                     ),
@@ -459,6 +487,26 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
           _Scope.services => services.length,
           _Scope.creators => creators.length,
         };
+        final categoryMode =
+            (_routeCategory ?? '').isNotEmpty && _activeQuery.isEmpty;
+        final routeSubs = categoryMode
+            ? mkCategories
+                .where((c) =>
+                    c.label.toLowerCase() == _routeCategory!.toLowerCase())
+                .expand((c) => c.subcategories)
+                .toList()
+            : const <MkSubCategory>[];
+        String plural(int n, String w) => '$n $w${n == 1 ? '' : 's'}';
+        final summary = [
+          plural(products.length, 'Product'),
+          plural(services.length, 'Service'),
+          plural(creators.length, 'Creator'),
+        ].join('  •  ');
+        if (summary != _summary) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() => _summary = summary);
+          });
+        }
         final subcats = mkCategories
             .where((c) =>
                 c.subcategories.isNotEmpty &&
@@ -474,7 +522,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                 children: [
                   Expanded(
                     child: Text(title,
-                        style: GoogleFonts.sourceSans3(
+                        style: GoogleFonts.notoSans(
                             fontSize: 20,
                             fontWeight: FontWeight.w600,
                             color: MkColors.ink)),
@@ -483,7 +531,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                     GestureDetector(
                       onTap: onSeeAll,
                       child: Text('See All',
-                          style: GoogleFonts.roboto(
+                          style: GoogleFonts.notoSans(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: MkColors.brand)),
@@ -492,68 +540,96 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
               ),
             );
         Widget row(List<StoreMockCatalogItem> list) => SizedBox(
-              height: 262,
+              height: 345,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(13, 0, 13, 10),
                 clipBehavior: Clip.none,
                 itemCount: list.length.clamp(0, 10),
                 separatorBuilder: (_, __) => const SizedBox(width: 16),
-                itemBuilder: (context, i) => SizedBox(
-                    width: 177, child: MkCompactProductCard(item: list[i])),
+                itemBuilder: (context, i) =>
+                    SizedBox(width: 177, child: MkProductCard(item: list[i])),
               ),
             );
 
         final body = <Widget>[];
-        switch (_scope) {
-          case _Scope.all:
-            if (products.isNotEmpty) {
+        if (categoryMode) {
+          if (products.isNotEmpty) {
+            body
+              ..add(sectionHead('Products', null))
+              ..add(MkCompactGrid(items: products));
+          }
+          if (services.isNotEmpty) {
+            body
+              ..add(sectionHead('Services', null))
+              ..add(MkCompactGrid(items: services));
+          }
+        } else {
+          switch (_scope) {
+            case _Scope.all:
+              if (products.isNotEmpty) {
+                body
+                  ..add(sectionHead('Products',
+                      () => setState(() => _scope = _Scope.products)))
+                  ..add(row(products));
+              }
+              if (services.isNotEmpty) {
+                body
+                  ..add(sectionHead('Services',
+                      () => setState(() => _scope = _Scope.services)))
+                  ..add(row(services));
+              }
+              if (creators.isNotEmpty) {
+                body.add(sectionHead('Creators',
+                    () => setState(() => _scope = _Scope.creators)));
+                for (final c in creators.take(3)) {
+                  body.add(Padding(
+                    padding: const EdgeInsets.fromLTRB(13, 0, 13, 16),
+                    child: MkCreatorCard(creator: c),
+                  ));
+                }
+              }
+            case _Scope.products:
+            case _Scope.services:
+              final list = _scope == _Scope.products ? products : services;
               body
                 ..add(sectionHead(
-                    'Products', () => setState(() => _scope = _Scope.products)))
-                ..add(row(products));
-            }
-            if (services.isNotEmpty) {
-              body
-                ..add(sectionHead(
-                    'Services', () => setState(() => _scope = _Scope.services)))
-                ..add(row(services));
-            }
-            if (creators.isNotEmpty) {
-              body.add(sectionHead(
-                  'Creators', () => setState(() => _scope = _Scope.creators)));
-              for (final c in creators.take(3)) {
+                    _scope == _Scope.products ? 'Products' : 'Services', null))
+                ..add(MkCompactGrid(items: list));
+            case _Scope.creators:
+              body.add(const SizedBox(height: 16));
+              for (final c in creators) {
                 body.add(Padding(
                   padding: const EdgeInsets.fromLTRB(13, 0, 13, 16),
                   child: MkCreatorCard(creator: c),
                 ));
               }
-            }
-          case _Scope.products:
-          case _Scope.services:
-            final list = _scope == _Scope.products ? products : services;
-            body
-              ..add(sectionHead(
-                  _scope == _Scope.products ? 'Products' : 'Services', null))
-              ..add(MkCompactGrid(items: list));
-          case _Scope.creators:
-            body.add(const SizedBox(height: 16));
-            for (final c in creators) {
-              body.add(Padding(
-                padding: const EdgeInsets.fromLTRB(13, 0, 13, 16),
-                child: MkCreatorCard(creator: c),
-              ));
-            }
+          }
         }
-
         return ListView(
           padding: EdgeInsets.only(
               bottom: MediaQuery.of(context).padding.bottom + 24),
           children: [
-            _ResultTabs(
-              selected: _scope,
-              onSelected: (s) => setState(() => _scope = s),
-            ),
+            if (categoryMode)
+              _CategoryTabs(
+                selected: _routeCategory!,
+                onSelected: (c) {
+                  _routeCategory = c;
+                  _filters.category = null;
+                  _search();
+                },
+              )
+            else
+              _ResultTabs(
+                selected: _scope,
+                onSelected: (s) => setState(() => _scope = s),
+              ),
+            if (categoryMode && routeSubs.isNotEmpty)
+              _SubcategoryStrip(
+                subcategories: routeSubs,
+                showAll: true,
+                onTap: (label) => _runQuery(label),
+              ),
             if (_scope == _Scope.products && subcats.isNotEmpty)
               _SubcategoryStrip(
                 subcategories: subcats,
@@ -609,21 +685,6 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                 ],
               ),
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(13, 8, 13, 0),
-              child: Text.rich(TextSpan(children: [
-                TextSpan(
-                    text: '$count ',
-                    style: GoogleFonts.roboto(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                        color: MkColors.ink)),
-                TextSpan(
-                    text: 'Result${count == 1 ? '' : 's'} for "$_activeQuery"',
-                    style:
-                        GoogleFonts.roboto(fontSize: 16, color: MkColors.ink)),
-              ])),
-            ),
             if (count == 0)
               const Padding(
                 padding: EdgeInsets.all(24),
@@ -658,7 +719,7 @@ class _SearchHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = GoogleFonts.roboto(fontSize: 16, color: MkColors.ink);
+    final style = GoogleFonts.notoSans(fontSize: 14, color: MkColors.ink);
     return Container(
       padding: EdgeInsets.fromLTRB(
           16, MediaQuery.of(context).padding.top + 14, 16, 14),
@@ -673,32 +734,33 @@ class _SearchHeader extends StatelessWidget {
             child: Container(
               width: 40,
               height: 40,
+              alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: MkColors.brand, width: 1.5),
               ),
-              child: const Icon(LucideIcons.chevronLeft,
-                  size: 20, color: MkColors.brand),
+              child: SvgPicture.asset(
+                  'assets/store/marketplace/header/back.svg',
+                  width: 20,
+                  height: 20),
             ),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Container(
-              height: 58,
-              padding: const EdgeInsets.symmetric(horizontal: 18),
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               decoration: BoxDecoration(
-                color: MkDetail.pageBg,
-                borderRadius: BorderRadius.circular(99),
+                color: const Color(0xFFF1F5F5),
+                borderRadius: BorderRadius.circular(8),
                 boxShadow: const [
-                  BoxShadow(
-                      color: Color(0x1A000000),
-                      blurRadius: 6,
-                      offset: Offset(0, 2)),
+                  BoxShadow(color: Color(0x1A000000), blurRadius: 4),
                 ],
               ),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.search, size: 22, color: MkColors.ink),
+                  SvgPicture.asset('assets/store/marketplace/header/search.svg',
+                      width: 20, height: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: TextField(
@@ -739,6 +801,121 @@ class _SearchHeader extends StatelessWidget {
   }
 }
 
+/// Category tabs of the "category Results" frame (Beauty / Fashion / …).
+class _CategoryTabs extends StatelessWidget {
+  final String selected;
+  final ValueChanged<String> onSelected;
+  const _CategoryTabs({required this.selected, required this.onSelected});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44,
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: Color(0xFFD9D9D9))),
+      ),
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          for (final c in mkCategories)
+            GestureDetector(
+              onTap: () => onSelected(c.label),
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(
+                      width: 4,
+                      color: c.label.toLowerCase() == selected.toLowerCase()
+                          ? MkColors.brand
+                          : Colors.transparent,
+                    ),
+                  ),
+                ),
+                child: Text(c.label,
+                    style: mkSegoe(14,
+                        weight: c.label.toLowerCase() == selected.toLowerCase()
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color: Colors.black)),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ResultsTitleHeader extends StatelessWidget {
+  final String title;
+  final String summary;
+  final VoidCallback onSearch;
+  const _ResultsTitleHeader(
+      {required this.title, required this.summary, required this.onSearch});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+          16, MediaQuery.paddingOf(context).top + 14, 8, 10),
+      color: Colors.white,
+      child: Row(
+        children: [
+          Semantics(
+            button: true,
+            label: 'Back',
+            child: GestureDetector(
+              onTap: () => Navigator.of(context).maybePop(),
+              child: Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: MkColors.brand, width: 1.5),
+                ),
+                child: SvgPicture.asset(
+                    'assets/store/marketplace/header/back.svg',
+                    width: 20,
+                    height: 20),
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: mkSegoe(20, weight: FontWeight.w600)),
+                if (summary.isNotEmpty)
+                  Text(summary,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: mkSegoe(12, color: const Color(0xFF555964))),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Search',
+            onPressed: onSearch,
+            icon: SvgPicture.asset('assets/store/marketplace/header/search.svg',
+                width: 24,
+                height: 24,
+                colorFilter:
+                    const ColorFilter.mode(MkColors.ink, BlendMode.srcIn)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ResultTabs extends StatelessWidget {
   final _Scope selected;
   final ValueChanged<_Scope> onSelected;
@@ -770,7 +947,7 @@ class _ResultTabs extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       Text(labels[s]!,
-                          style: GoogleFonts.roboto(
+                          style: GoogleFonts.notoSans(
                               fontSize: 14,
                               fontWeight: s == selected
                                   ? FontWeight.w500
@@ -802,7 +979,40 @@ class _ResultTabs extends StatelessWidget {
 class _SubcategoryStrip extends StatelessWidget {
   final List<MkSubCategory> subcategories;
   final ValueChanged<String> onTap;
-  const _SubcategoryStrip({required this.subcategories, required this.onTap});
+
+  /// Leading selected "All" tile (category browsing).
+  final bool showAll;
+  const _SubcategoryStrip(
+      {required this.subcategories, required this.onTap, this.showAll = false});
+
+  Widget _allTile() => SizedBox(
+        width: 62,
+        child: Column(
+          children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: MkColors.brand),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFE1DEFC), Colors.white],
+                ),
+              ),
+              child: const Icon(LucideIcons.layoutGrid,
+                  size: 24, color: MkColors.brand),
+            ),
+            const SizedBox(height: 6),
+            Text('All',
+                style: GoogleFonts.notoSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: MkColors.ink)),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -811,10 +1021,11 @@ class _SubcategoryStrip extends StatelessWidget {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-        itemCount: subcategories.length,
+        itemCount: subcategories.length + (showAll ? 1 : 0),
         separatorBuilder: (_, __) => const SizedBox(width: 30),
-        itemBuilder: (context, i) {
-          final s = subcategories[i];
+        itemBuilder: (context, index) {
+          if (showAll && index == 0) return _allTile();
+          final s = subcategories[index - (showAll ? 1 : 0)];
           return GestureDetector(
             onTap: () => onTap(s.label),
             child: SizedBox(
@@ -844,7 +1055,7 @@ class _SubcategoryStrip extends StatelessWidget {
                   Text(s.label,
                       maxLines: 2,
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.roboto(
+                      style: GoogleFonts.notoSans(
                           fontSize: 12, color: MkColors.ink)),
                 ],
               ),
@@ -898,7 +1109,7 @@ class _FilterPill extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             Text(label,
-                style: GoogleFonts.roboto(
+                style: GoogleFonts.notoSans(
                     fontSize: icon != null ? 18 : 16,
                     fontWeight:
                         icon != null ? FontWeight.w500 : FontWeight.w400,
@@ -912,8 +1123,8 @@ class _FilterPill extends StatelessWidget {
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text('$badge',
-                    style:
-                        GoogleFonts.roboto(fontSize: 12, color: Colors.white)),
+                    style: GoogleFonts.notoSans(
+                        fontSize: 12, color: Colors.white)),
               ),
             ],
             if (dropdown) ...[
@@ -1045,22 +1256,14 @@ class _FiltersPageState extends State<_FiltersPage> {
             ),
             child: Row(
               children: [
-                GestureDetector(
-                  onTap: () => Navigator.of(context).pop(),
-                  child: const Icon(LucideIcons.x, size: 22),
-                ),
-                const SizedBox(width: 12),
                 Expanded(
                   child: Text('Filters',
-                      style: GoogleFonts.sourceSans3(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w600,
-                          color: MkColors.ink)),
+                      style: mkSegoe(20, weight: FontWeight.w600)),
                 ),
                 GestureDetector(
                   onTap: () => setState(() => _f = _Filters()),
                   child: Text('Reset All',
-                      style: GoogleFonts.roboto(
+                      style: GoogleFonts.notoSans(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                           color: MkColors.brand)),
@@ -1087,24 +1290,32 @@ class _FiltersPageState extends State<_FiltersPage> {
                           child: Container(
                             height: 55,
                             padding: const EdgeInsets.symmetric(horizontal: 8),
+                            margin: g == _group
+                                ? const EdgeInsets.fromLTRB(8, 4, 0, 4)
+                                : EdgeInsets.zero,
                             decoration: BoxDecoration(
                               color: g == _group ? Colors.white : null,
+                              borderRadius: g == _group
+                                  ? const BorderRadius.horizontal(
+                                      left: Radius.circular(8))
+                                  : null,
                               border: g == _group
                                   ? const Border(
-                                      left: BorderSide(
-                                          color: MkColors.brand, width: 2))
+                                      left: BorderSide(color: MkColors.brand),
+                                      top: BorderSide(color: MkColors.brand),
+                                      bottom: BorderSide(color: MkColors.brand))
                                   : null,
                             ),
                             child: Row(
                               children: [
                                 Expanded(
                                   child: Text(_groups[g],
-                                      style: GoogleFonts.roboto(
+                                      style: GoogleFonts.notoSans(
                                           fontSize: 12, color: MkColors.ink)),
                                 ),
                                 if (_groupCount(g) > 0)
                                   Text('${_groupCount(g)}',
-                                      style: GoogleFonts.roboto(
+                                      style: GoogleFonts.notoSans(
                                           fontSize: 12, color: MkColors.ink)),
                               ],
                             ),
@@ -1117,43 +1328,11 @@ class _FiltersPageState extends State<_FiltersPage> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                     children: [
-                      Container(
-                        height: 48,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          color: MkDetail.pageBg,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(LucideIcons.search, size: 22),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: TextField(
-                                onChanged: (v) =>
-                                    setState(() => _optionQuery = v.trim()),
-                                style: GoogleFonts.roboto(fontSize: 14),
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  filled: false,
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  hintText: 'Search',
-                                  hintStyle: GoogleFonts.roboto(
-                                      fontSize: 14, color: MkDetail.text2),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
                       if (options.isEmpty)
                         Padding(
                           padding: const EdgeInsets.all(16),
                           child: Text('Nothing to choose here yet.',
-                              style: GoogleFonts.roboto(
+                              style: GoogleFonts.notoSans(
                                   fontSize: 14, color: MkDetail.grey)),
                         ),
                       for (final o in options)
@@ -1170,7 +1349,7 @@ class _FiltersPageState extends State<_FiltersPage> {
                               children: [
                                 Expanded(
                                   child: Text(o.$1,
-                                      style: GoogleFonts.roboto(
+                                      style: GoogleFonts.notoSans(
                                           fontSize: 14,
                                           color: o.$2
                                               ? MkColors.brand
@@ -1205,9 +1384,9 @@ class _FiltersPageState extends State<_FiltersPage> {
               children: [
                 Expanded(
                   child: MkPrimaryButton(
-                    label: 'Clear',
+                    label: 'Close',
                     outlined: true,
-                    onTap: () => Navigator.of(context).pop(_Filters()),
+                    onTap: () => Navigator.of(context).pop(),
                   ),
                 ),
                 const SizedBox(width: 10),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -11,6 +12,7 @@ import '../../utils/url_helper.dart';
 import '../../widgets/safe_network_image.dart';
 import 'shared/marketplace_availability_picker.dart';
 import 'shared/marketplace_creator_page.dart';
+import 'shared/marketplace_detail_cards.dart';
 import 'shared/marketplace_detail_widgets.dart';
 import 'shared/marketplace_figma_home.dart';
 import 'shared/store_shared_widgets.dart';
@@ -72,9 +74,12 @@ class _VisitorServiceBookingFlowPageState
   bool get _baseAllowsMultiple =>
       !_hasVariants && widget.item.raw['allow_multiple'] == true;
 
+  final _notes = TextEditingController();
+
   @override
   void dispose() {
     _razorpay.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
@@ -327,6 +332,7 @@ class _VisitorServiceBookingFlowPageState
           ],
         if (_baseAllowsMultiple) 'base_quantity': _baseQuantity,
         'customer_address': _address?.toCustomerJson() ?? const {},
+        if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
         'coins_to_use': _coinsToUse,
       });
       final id = _bookingIdFrom(response);
@@ -444,6 +450,7 @@ class _VisitorServiceBookingFlowPageState
         ],
         if (_baseAllowsMultiple) 'base_quantity': _baseQuantity,
         'customer_address': address.toCustomerJson(),
+        if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
       },
     ));
     // Services join products in the redesigned cart (Figma "My cart").
@@ -666,7 +673,7 @@ class _VisitorServiceBookingFlowPageState
         animation: StoreAddressBook.instance,
         builder: (context, _) => Column(
           children: [
-            const MkTopBar(title: 'Select Availability'),
+            const MkTopBar(title: 'Set Availability'),
             Expanded(
               child: ListView(
                 padding: EdgeInsets.zero,
@@ -678,11 +685,9 @@ class _VisitorServiceBookingFlowPageState
                         Row(
                           children: [
                             Expanded(
-                              child: Text('Services ($count)',
-                                  style: GoogleFonts.roboto(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w500,
-                                      color: MkColors.ink)),
+                              child: Text('Selected Service ($count)',
+                                  style:
+                                      mkSegoe(18, weight: FontWeight.w600)),
                             ),
                             GestureDetector(
                               onTap: () => Navigator.of(context).maybePop(),
@@ -690,13 +695,15 @@ class _VisitorServiceBookingFlowPageState
                               child: Row(
                                 children: [
                                   Text('Add More',
-                                      style: GoogleFonts.roboto(
-                                          fontSize: 18,
+                                      style: GoogleFonts.notoSans(
+                                          fontSize: 16,
                                           fontWeight: FontWeight.w500,
                                           color: MkColors.brand)),
                                   const SizedBox(width: 8),
-                                  const Icon(LucideIcons.plus,
-                                      size: 22, color: MkColors.brand),
+                                  SvgPicture.asset(
+                                      'assets/store/marketplace/detail/plus_brand.svg',
+                                      width: 20,
+                                      height: 20),
                                 ],
                               ),
                             ),
@@ -731,6 +738,8 @@ class _VisitorServiceBookingFlowPageState
                           locationLabel: _address?.summaryLine,
                           onLocationTap: _pickAddress,
                         ),
+                        const SizedBox(height: 24),
+                        MkNotesField(controller: _notes),
                       ],
                     ),
                   ),
@@ -761,7 +770,7 @@ class _VisitorServiceBookingFlowPageState
                             child: Text(
                               _bookingError ??
                                   'Pick a date and time to book or add this to your cart',
-                              style: GoogleFonts.roboto(
+                              style: GoogleFonts.notoSans(
                                   fontSize: 14, color: MkColors.ink),
                             ),
                           ),
@@ -774,12 +783,12 @@ class _VisitorServiceBookingFlowPageState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Total',
-                              style: GoogleFonts.roboto(
+                              style: GoogleFonts.notoSans(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
                                   color: MkDetail.grey)),
                           Text(_estimatedTotalLabel,
-                              style: GoogleFonts.roboto(
+                              style: GoogleFonts.notoSans(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w500,
                                   color: MkColors.ink)),
@@ -2304,16 +2313,21 @@ class _MkSelectedServiceTile extends StatelessWidget {
       if (price.isNotEmpty) price,
       if (duration.isNotEmpty) duration,
       '$quantity Qty',
-    ].join('  •  ');
+    ];
+    final dot = Container(
+      width: 5,
+      height: 5,
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      decoration:
+          const BoxDecoration(color: Colors.black, shape: BoxShape.circle),
+    );
+    // Figma 761:19722 — white tile, radius 8, 5pt blur shadow.
     return Container(
-      padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        boxShadow: const [
-          BoxShadow(
-              color: MkColors.shadow, blurRadius: 10, offset: Offset(0, 4)),
-        ],
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 5)],
       ),
       child: Row(
         children: [
@@ -2321,28 +2335,41 @@ class _MkSelectedServiceTile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title,
-                    style:
-                        GoogleFonts.roboto(fontSize: 16, color: MkColors.ink)),
-                const SizedBox(height: 6),
-                Text(meta,
-                    style: GoogleFonts.roboto(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: MkDetail.text2)),
+                Text(title, style: mkSegoe(16, height: 1.4)),
+                const SizedBox(height: 8),
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final (i, m) in meta.indexed) ...[
+                      if (i > 0) dot,
+                      Text(m,
+                          style: mkSegoe(14,
+                              color: i == 0 && price.isNotEmpty
+                                  ? Colors.black
+                                  : const Color(0xFF272B36))),
+                    ],
+                  ],
+                ),
               ],
             ),
           ),
           if (onRemove != null)
-            GestureDetector(
-              onTap: onRemove,
-              child: Container(
-                width: 40,
-                height: 40,
-                decoration: const BoxDecoration(
-                    color: MkDetail.pageBg, shape: BoxShape.circle),
-                child:
-                    const Icon(LucideIcons.x, size: 20, color: MkColors.brand),
+            Semantics(
+              button: true,
+              label: 'Remove $title',
+              child: GestureDetector(
+                onTap: onRemove,
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                      color: Color(0xFFF1F5F5), shape: BoxShape.circle),
+                  child: SvgPicture.asset(
+                      'assets/store/marketplace/detail/cross_brand.svg',
+                      width: 20,
+                      height: 20),
+                ),
               ),
             ),
         ],

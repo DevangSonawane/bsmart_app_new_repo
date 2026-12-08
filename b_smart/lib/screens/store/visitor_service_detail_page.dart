@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
@@ -8,6 +9,7 @@ import '../../api/phase2_store_api.dart';
 import '../../utils/url_helper.dart';
 import '../chat_conversation_screen.dart';
 import '../messaging_screen.dart';
+import 'shared/marketplace_detail_cards.dart';
 import 'shared/marketplace_detail_widgets.dart';
 import 'shared/marketplace_figma_home.dart';
 import 'shared/marketplace_people_section.dart';
@@ -181,14 +183,16 @@ class _VisitorServiceDetailPageState extends State<VisitorServiceDetailPage> {
   final Map<String, int> _picked = {};
   final _subSearch = TextEditingController();
   String _subQuery = '';
-  bool _sortByPrice = false;
   bool _showAllSubs = false;
   int _detailTab = 0;
   bool _openingChat = false;
+  final _galleryController = PageController();
+  int _galleryIndex = 0;
 
   @override
   void dispose() {
     _subSearch.dispose();
+    _galleryController.dispose();
     super.dispose();
   }
 
@@ -284,6 +288,17 @@ class _VisitorServiceDetailPageState extends State<VisitorServiceDetailPage> {
     ));
   }
 
+  List<String> _serviceMethods(StoreMockCatalogItem item) =>
+      _rawStringList(item.raw, const [
+        'service_method',
+        'service_methods',
+        'serviceMethod',
+        'service_mode',
+        'serviceMode',
+        'delivery_mode',
+        'location_type',
+      ]);
+
   @override
   Widget build(BuildContext context) {
     final item = _current;
@@ -292,22 +307,20 @@ class _VisitorServiceDetailPageState extends State<VisitorServiceDetailPage> {
     final rating = _ratingValue(item) ?? 0;
     final reviewsCount = _reviewsCount(item);
     final highlights = _highlights(item);
-    final isNew = () {
-      final created = DateTime.tryParse(
-          '${item.raw['created_at'] ?? item.raw['createdAt'] ?? ''}');
-      return created != null && DateTime.now().difference(created).inDays <= 30;
-    }();
+    final methods = _serviceMethods(item);
+    final images = _galleryImages(item);
     final startPrice = subs.where((s) => s.price > 0).fold<double?>(
             null, (m, s) => m == null || s.price < m ? s.price : m) ??
         item.price;
+    final perHour = subs.isEmpty &&
+        item.duration.toLowerCase().contains(RegExp(r'hour|hr'));
 
-    var shownSubs = subs
+    final shownSubs = subs
         .where((s) =>
             _subQuery.isEmpty ||
             s.name.toLowerCase().contains(_subQuery) ||
             s.description.toLowerCase().contains(_subQuery))
         .toList();
-    if (_sortByPrice) shownSubs.sort((a, b) => a.price.compareTo(b.price));
     final visibleSubs = _showAllSubs ? shownSubs : shownSubs.take(3).toList();
 
     // Bottom bar totals: chosen sub-services, or the base service.
@@ -331,326 +344,333 @@ class _VisitorServiceDetailPageState extends State<VisitorServiceDetailPage> {
             (item.raw['service_area'] ?? item.raw['location']).toString(),
     };
 
+    Widget pad(Widget child) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
+    const gap = SizedBox(height: 16);
+
     return Scaffold(
       backgroundColor: MkDetail.pageBg,
-      body: Column(
+      bottomNavigationBar: _MkServiceBottomBar(
+        selectedCount: selectedCount,
+        total: formatStoreMoney(total),
+        onSetAvailability: canBook ? () => _setAvailability(item) : null,
+      ),
+      body: ListView(
+        padding: EdgeInsets.only(
+            top: MediaQuery.paddingOf(context).top, bottom: 16),
         children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 16),
+          MkDetailGallery(
+            images: images,
+            placeholderIcon: LucideIcons.briefcaseBusiness,
+            controller: _galleryController,
+            index: _galleryIndex,
+            onPageChanged: (i) => setState(() => _galleryIndex = i),
+            onBack: () => Navigator.of(context).maybePop(),
+            onShare: () => Share.share(
+                '${item.title} · from ${formatStoreMoney(startPrice)}'),
+          ),
+          gap,
+          // Figma 1007:7905 — title card.
+          pad(MkCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  color: Colors.white,
-                  padding:
-                      EdgeInsets.only(top: MediaQuery.of(context).padding.top),
-                  child: _MkServiceGallery(
-                    images: _galleryImages(item),
-                    onBack: () => Navigator.of(context).maybePop(),
-                    onShare: () => Share.share(
-                        '${item.title} · from ${formatStoreMoney(startPrice)}'),
-                  ),
-                ),
-                MkWhiteSection(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                if (item.category.trim().isNotEmpty) ...[
+                  Text(item.category.trim().toUpperCase(),
+                      style: mkSegoe(14,
+                          weight: FontWeight.w600,
+                          color: const Color(0xFFF7250F))),
+                  const SizedBox(height: 10),
+                ],
+                Text(item.title,
+                    style: mkSegoe(20, weight: FontWeight.w600, height: 1.4)),
+                const SizedBox(height: 10),
+                GestureDetector(
+                  onTap: () => setState(() => _detailTab = 1),
+                  child: Row(
                     children: [
-                      Text(item.title,
-                          style: GoogleFonts.sourceSans3(
-                              fontSize: 20, color: MkColors.ink, height: 1.4)),
-                      if (creator != null) ...[
-                        const SizedBox(height: 10),
-                        GestureDetector(
-                          onTap: () => mkOpenCreatorStore(context, creator),
-                          child: Text.rich(
-                            TextSpan(children: [
-                              const TextSpan(text: 'Provided by '),
-                              TextSpan(
-                                text: creator.name,
-                                style: const TextStyle(
-                                    decoration: TextDecoration.underline),
-                              ),
-                            ]),
-                            style: GoogleFonts.roboto(
-                                fontSize: 12, color: MkDetail.grey),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 11,
-                        runSpacing: 8,
-                        children: [
-                          const MkPillTag(
-                            label: 'Available',
-                            background: Color(0xFFB5FAC8),
-                            foreground: Color(0xFF034214),
-                          ),
-                          if (isNew)
-                            const MkPillTag(
-                              label: 'New',
-                              background: Color(0xFFF4E3AA),
-                              foreground: Color(0xFF564003),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      GestureDetector(
-                        onTap: () => setState(() => _detailTab = 1),
-                        child: Row(
-                          children: [
-                            MkStars(rating: rating, size: 20),
-                            const SizedBox(width: 6),
-                            Text(rating.toStringAsFixed(1),
-                                style: GoogleFonts.roboto(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: MkDetail.text2)),
-                            const SizedBox(width: 2),
-                            Text('($reviewsCount Reviews)',
-                                style: GoogleFonts.roboto(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                    color: MkDetail.grey2)),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text.rich(
-                        TextSpan(children: [
-                          TextSpan(
-                              text: 'Start at ',
-                              style: GoogleFonts.sourceSans3(
-                                  fontSize: 18, color: MkColors.ink)),
-                          TextSpan(
-                              text: formatStoreMoney(startPrice),
-                              style: GoogleFonts.sourceSans3(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w700,
-                                  color: MkColors.ink)),
-                        ]),
-                      ),
-                      if (highlights.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        SizedBox(
-                          height: 44,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: highlights.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(width: 10),
-                            itemBuilder: (context, i) =>
-                                _MkAssuranceChip(label: highlights[i]),
-                          ),
-                        ),
-                      ],
+                      MkStars(rating: rating, size: 18),
+                      const SizedBox(width: 10),
+                      Text(rating.toStringAsFixed(1),
+                          style: mkSegoe(14,
+                              color: const Color(0xFF272B36),
+                              decoration: TextDecoration.underline,
+                              decorationStyle: TextDecorationStyle.dotted)),
+                      const SizedBox(width: 2),
+                      Text('($reviewsCount Reviews)',
+                          style: mkSegoe(14,
+                              color: const Color(0xFF747883),
+                              decoration: TextDecoration.underline,
+                              decorationStyle: TextDecorationStyle.dotted)),
                     ],
                   ),
                 ),
-                if (subs.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  MkWhiteSection(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text.rich(TextSpan(children: [
-                          TextSpan(
-                              text: 'Our Services',
-                              style: GoogleFonts.sourceSans3(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w600,
-                                  color: MkColors.ink)),
-                          TextSpan(
-                              text: ' (${subs.length})',
-                              style: GoogleFonts.sourceSans3(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w600,
-                                  color: MkDetail.text2)),
-                        ])),
-                        const SizedBox(height: 16),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Container(
-                                height: 52,
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 16),
-                                decoration: BoxDecoration(
-                                  color: MkDetail.pageBg,
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Row(
-                                  children: [
-                                    const Icon(LucideIcons.search,
-                                        size: 20, color: MkDetail.text2),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: TextField(
-                                        controller: _subSearch,
-                                        onChanged: (v) => setState(() =>
-                                            _subQuery = v.trim().toLowerCase()),
-                                        style: GoogleFonts.roboto(
-                                            fontSize: 14, color: MkColors.ink),
-                                        decoration: InputDecoration(
-                                          isDense: true,
-                                          filled: false,
-                                          border: InputBorder.none,
-                                          enabledBorder: InputBorder.none,
-                                          focusedBorder: InputBorder.none,
-                                          contentPadding: EdgeInsets.zero,
-                                          hintText: 'Search by services',
-                                          hintStyle: GoogleFonts.roboto(
-                                              fontSize: 14,
-                                              color: MkDetail.grey),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            GestureDetector(
-                              onTap: () =>
-                                  setState(() => _sortByPrice = !_sortByPrice),
-                              child: Container(
-                                width: 52,
-                                height: 52,
-                                decoration: BoxDecoration(
-                                  color: _sortByPrice
-                                      ? MkColors.brand.withValues(alpha: 0.12)
-                                      : Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(
-                                      color: _sortByPrice
-                                          ? MkColors.brand
-                                          : MkDetail.line),
-                                ),
-                                child: Icon(LucideIcons.listFilter,
-                                    size: 22,
-                                    color: _sortByPrice
-                                        ? MkColors.brand
-                                        : MkColors.ink),
-                              ),
-                            ),
-                          ],
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(subs.isEmpty ? 'Price' : 'Start from',
+                        style: mkSegoe(16)),
+                    Text(formatStoreMoney(startPrice),
+                        style: mkSegoe(24, weight: FontWeight.w600)),
+                    if (perHour)
+                      Container(
+                        height: 24,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(4.7),
+                          border: Border.all(
+                              color: const Color(0xFF00BD32), width: 0.5),
                         ),
-                        const SizedBox(height: 16),
-                        if (visibleSubs.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Text('No services match "$_subQuery".',
-                                textAlign: TextAlign.center,
-                                style: GoogleFonts.roboto(
-                                    fontSize: 14, color: MkDetail.grey)),
-                          ),
-                        for (final s in visibleSubs) ...[
-                          _MkSubCard(
-                            sub: s,
-                            rating: rating,
-                            reviewsCount: reviewsCount,
-                            hoursLabel: _hoursLabel(s.hours),
-                            quantity: _picked[s.name] ?? 0,
-                            onChanged: (q) => _setPicked(s.name, q),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                        if (shownSubs.length > 3)
-                          SizedBox(
-                            height: 46,
-                            child: OutlinedButton(
-                              onPressed: () =>
-                                  setState(() => _showAllSubs = !_showAllSubs),
-                              style: OutlinedButton.styleFrom(
-                                shape: const StadiumBorder(),
-                                side: const BorderSide(color: MkColors.brand),
-                                foregroundColor: MkColors.ink,
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    _showAllSubs
-                                        ? 'Show fewer'
-                                        : 'View All ${shownSubs.length} Sub-Services',
-                                    style: GoogleFonts.manrope(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Icon(
-                                      _showAllSubs
-                                          ? LucideIcons.chevronUp
-                                          : LucideIcons.chevronRight,
-                                      size: 18),
-                                ],
-                              ),
+                        child: Text('per hour',
+                            style: mkSegoe(14,
+                                weight: FontWeight.w600,
+                                color: const Color(0xFF00BD32),
+                                height: 1)),
+                      ),
+                  ],
+                ),
+                if (item.description.trim().isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text(item.description.trim(),
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: mkSegoe(16,
+                          color: const Color(0xFF272B36), height: 1.45)),
+                ],
+              ],
+            ),
+          )),
+          // Figma 1007:7988 — What's Included | Service Method.
+          if (highlights.isNotEmpty || methods.isNotEmpty) ...[
+            gap,
+            pad(MkCard(
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (highlights.isNotEmpty)
+                      Expanded(
+                          child: _MkCheckColumn(
+                              title: 'What’s Included', items: highlights)),
+                    if (highlights.isNotEmpty && methods.isNotEmpty)
+                      Container(
+                        width: 1,
+                        margin: const EdgeInsets.symmetric(horizontal: 8),
+                        color: const Color(0xFFD9D9D9),
+                      ),
+                    if (methods.isNotEmpty)
+                      Expanded(
+                          child: _MkCheckColumn(
+                              title: 'Service Method', items: methods)),
+                  ],
+                ),
+              ),
+            )),
+          ],
+          if (creator != null) ...[
+            gap,
+            pad(MkCard(
+              child: _MkProviderCard(
+                creator: creator,
+                chatBusy: _openingChat,
+                onTap: () => mkOpenCreatorStore(context, creator),
+                onChat: _openChat,
+              ),
+            )),
+          ],
+          if (subs.isNotEmpty) ...[
+            gap,
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text.rich(TextSpan(children: [
+                    TextSpan(
+                        text: 'Our Sub-Services',
+                        style: mkSegoe(20, weight: FontWeight.w600)),
+                    TextSpan(
+                        text: ' (${subs.length})',
+                        style: mkSegoe(16, color: const Color(0xFF555964))),
+                  ])),
+                  const SizedBox(height: 16),
+                  Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F5),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        SvgPicture.asset(
+                            'assets/store/marketplace/header/search.svg',
+                            width: 20,
+                            height: 20),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _subSearch,
+                            onChanged: (v) => setState(
+                                () => _subQuery = v.trim().toLowerCase()),
+                            style: mkSegoe(14, color: MkColors.ink),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              filled: false,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.zero,
+                              hintText: 'Search by services',
+                              hintStyle: mkSegoe(14,
+                                  color: const Color(0xFF555964)),
                             ),
                           ),
+                        ),
                       ],
                     ),
                   ),
-                ],
-                const SizedBox(height: 16),
-                MkUnderlineTabs(
-                  labels: const ['Overview', 'Ratings & Reviews', 'FAQs'],
-                  selected: _detailTab,
-                  onSelected: (i) => setState(() => _detailTab = i),
-                ),
-                MkWhiteSection(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 200),
-                    child: KeyedSubtree(
-                      key: ValueKey(_detailTab),
-                      child: switch (_detailTab) {
-                        1 => MkReviewsSection(
-                            rating: rating,
-                            reviewsCount: reviewsCount,
-                            breakdown: mkRatingBreakdown(item.raw),
-                            reviews: MkReview.fromRaw(item.raw),
-                          ),
-                        2 => MkFaqSection(faqs: mkFaqsFromRaw(item.raw)),
-                        _ => Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (item.description.trim().isNotEmpty) ...[
-                                MkReadMoreText(text: item.description.trim()),
-                                const SizedBox(height: 16),
-                              ],
-                              MkAccordion(entries: [
-                                if (serviceRows.isNotEmpty)
-                                  MkAccordionEntry('Service Details',
-                                      rows: serviceRows),
-                                MkAccordionEntry('Cancellation Policy',
-                                    body: _cancellationPolicy(item)),
-                              ]),
-                              if (creator != null) ...[
-                                const SizedBox(height: 16),
-                                _MkProviderCard(
-                                  creator: creator,
-                                  chatBusy: _openingChat,
-                                  onTap: () =>
-                                      mkOpenCreatorStore(context, creator),
-                                  onChat: _openChat,
-                                ),
-                              ],
-                            ],
-                          ),
-                      },
+                  const SizedBox(height: 16),
+                  if (visibleSubs.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: Text('No services match "$_subQuery".',
+                          textAlign: TextAlign.center,
+                          style: mkSegoe(14, color: MkDetail.grey)),
                     ),
-                  ),
-                ),
-              ],
+                  for (final s in visibleSubs) ...[
+                    _MkSubCard(
+                      sub: s,
+                      hoursLabel: _hoursLabel(s.hours),
+                      quantity: _picked[s.name] ?? 0,
+                      onChanged: (q) => _setPicked(s.name, q),
+                    ),
+                    const SizedBox(height: 16),
+                  ],
+                  if (shownSubs.length > 3)
+                    SizedBox(
+                      height: 46,
+                      child: OutlinedButton(
+                        onPressed: () =>
+                            setState(() => _showAllSubs = !_showAllSubs),
+                        style: OutlinedButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12)),
+                          side: const BorderSide(color: MkColors.brand),
+                          foregroundColor: MkColors.brand,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                                _showAllSubs
+                                    ? 'Show Fewer'
+                                    : 'View All Sub-Services',
+                                style: mkSegoe(16,
+                                    weight: FontWeight.w600,
+                                    color: MkColors.brand)),
+                            const SizedBox(width: 6),
+                            RotatedBox(
+                              quarterTurns: _showAllSubs ? 3 : 1,
+                              child: SvgPicture.asset(
+                                  'assets/store/marketplace/detail/chevron_down_pink.svg',
+                                  width: 20,
+                                  height: 20),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
+          ],
+          gap,
+          MkUnderlineTabs(
+            labels: const ['Overview', 'Ratings & Reviews', 'FAQs'],
+            selected: _detailTab,
+            onSelected: (i) => setState(() => _detailTab = i),
           ),
-          _MkServiceBottomBar(
-            selectedCount: selectedCount,
-            total: formatStoreMoney(total),
-            onSetAvailability: canBook ? () => _setAvailability(item) : null,
+          MkWhiteSection(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: KeyedSubtree(
+                key: ValueKey(_detailTab),
+                child: switch (_detailTab) {
+                  1 => MkReviewsSection(
+                      rating: rating,
+                      reviewsCount: reviewsCount,
+                      breakdown: mkRatingBreakdown(item.raw),
+                      reviews: MkReview.fromRaw(item.raw),
+                    ),
+                  2 => MkFaqSection(faqs: mkFaqsFromRaw(item.raw)),
+                  _ => Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (item.description.trim().isNotEmpty) ...[
+                          MkReadMoreText(text: item.description.trim()),
+                          const SizedBox(height: 16),
+                        ],
+                        MkAccordion(entries: [
+                          if (serviceRows.isNotEmpty)
+                            MkAccordionEntry('Service Details',
+                                rows: serviceRows),
+                          MkAccordionEntry('Cancellation Policy',
+                              body: _cancellationPolicy(item)),
+                        ]),
+                      ],
+                    ),
+                },
+              ),
+            ),
           ),
         ],
       ),
     );
   }
+}
+
+class _MkCheckColumn extends StatelessWidget {
+  final String title;
+  final List<String> items;
+  const _MkCheckColumn({required this.title, required this.items});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: mkSegoe(16, weight: FontWeight.w600)),
+          const SizedBox(height: 16),
+          for (final (i, label) in items.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            Row(
+              children: [
+                Container(
+                  width: 18,
+                  height: 18,
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(
+                    color: MkColors.brand.withValues(alpha: 0.25),
+                    shape: BoxShape.circle,
+                  ),
+                  child: SvgPicture.asset(
+                      'assets/store/marketplace/detail/check.svg'),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(label,
+                      style: mkSegoe(12,
+                          color: const Color(0xFF272B36), height: 20 / 12)),
+                ),
+              ],
+            ),
+          ],
+        ],
+      );
 }
 
 class _MkSub {
@@ -672,154 +692,13 @@ class _MkSub {
   });
 }
 
-class _MkServiceGallery extends StatefulWidget {
-  final List<String> images;
-  final VoidCallback onBack;
-  final VoidCallback onShare;
-  const _MkServiceGallery({
-    required this.images,
-    required this.onBack,
-    required this.onShare,
-  });
-
-  @override
-  State<_MkServiceGallery> createState() => _MkServiceGalleryState();
-}
-
-class _MkServiceGalleryState extends State<_MkServiceGallery> {
-  int _index = 0;
-
-  Widget _circle(IconData icon, VoidCallback onTap) => GestureDetector(
-        onTap: onTap,
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration:
-              const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-          child: Icon(icon, size: 20, color: MkColors.ink),
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final images = widget.images;
-    final count = images.isEmpty ? 1 : images.length;
-    return Column(
-      children: [
-        SizedBox(
-          height: 254,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: images.isEmpty
-                    ? const StoreItemImage(
-                        imageUrl: '',
-                        icon: LucideIcons.briefcaseBusiness,
-                        fit: BoxFit.cover)
-                    : PageView.builder(
-                        itemCount: images.length,
-                        onPageChanged: (i) => setState(() => _index = i),
-                        itemBuilder: (context, i) => StoreItemImage(
-                          imageUrl: images[i],
-                          icon: LucideIcons.briefcaseBusiness,
-                          fit: BoxFit.cover,
-                          debugLabel: 'mk-service-gallery',
-                        ),
-                      ),
-              ),
-              Positioned(
-                  left: 16,
-                  top: 16,
-                  child: _circle(LucideIcons.chevronLeft, widget.onBack)),
-              Positioned(
-                  right: 16,
-                  top: 16,
-                  child: _circle(LucideIcons.share, widget.onShare)),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: LayoutBuilder(builder: (context, c) {
-            final w = (c.maxWidth / count).clamp(24.0, 64.0);
-            final left =
-                count <= 1 ? 0.0 : (c.maxWidth - w) * (_index / (count - 1));
-            return Container(
-              height: 5,
-              decoration: BoxDecoration(
-                color: MkDetail.pageBg,
-                borderRadius: BorderRadius.circular(99),
-              ),
-              child: Stack(children: [
-                AnimatedPositioned(
-                  duration: const Duration(milliseconds: 200),
-                  left: left,
-                  top: 0,
-                  bottom: 0,
-                  width: w,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: MkDetail.line,
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
-              ]),
-            );
-          }),
-        ),
-      ],
-    );
-  }
-}
-
-class _MkAssuranceChip extends StatelessWidget {
-  final String label;
-  const _MkAssuranceChip({required this.label});
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(8, 0, 12, 0),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: MkDetail.line),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: MkColors.brand.withValues(alpha: 0.15),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(LucideIcons.check,
-                  size: 14, color: MkColors.brand),
-            ),
-            const SizedBox(width: 8),
-            Text(label,
-                style: GoogleFonts.roboto(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w500,
-                    color: MkDetail.text2)),
-          ],
-        ),
-      );
-}
-
 class _MkSubCard extends StatelessWidget {
   final _MkSub sub;
-  final double rating;
-  final int reviewsCount;
   final String hoursLabel;
   final int quantity;
   final ValueChanged<int> onChanged;
   const _MkSubCard({
     required this.sub,
-    required this.rating,
-    required this.reviewsCount,
     required this.hoursLabel,
     required this.quantity,
     required this.onChanged,
@@ -829,36 +708,37 @@ class _MkSubCard extends StatelessWidget {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.white,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (context) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(sub.name,
-                style: GoogleFonts.sourceSans3(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: MkColors.ink)),
-            const SizedBox(height: 8),
-            Text(
-                [
-                  formatStoreMoney(sub.price),
-                  if (hoursLabel.isNotEmpty) hoursLabel,
-                ].join('  •  '),
-                style: GoogleFonts.roboto(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                    color: MkColors.ink)),
-            if (sub.description.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text(sub.description,
-                  style: GoogleFonts.roboto(
-                      fontSize: 14, color: MkDetail.text2, height: 1.45)),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(sub.name, style: mkSegoe(20, weight: FontWeight.w600)),
+              const SizedBox(height: 8),
+              Text(
+                  [
+                    formatStoreMoney(sub.price),
+                    if (hoursLabel.isNotEmpty) hoursLabel,
+                  ].join('  •  '),
+                  style: mkSegoe(16,
+                      weight: FontWeight.w600, color: MkColors.brand)),
+              if (sub.description.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Text(sub.description,
+                        style: mkSegoe(14,
+                            color: const Color(0xFF272B36), height: 1.45)),
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -867,172 +747,190 @@ class _MkSubCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = quantity > 0;
+    // Figma 1007:8143 — brand outline when picked, neutral otherwise.
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: selected ? MkColors.brand : MkDetail.line),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x14000000), blurRadius: 10, offset: Offset(0, 4)),
-        ],
+        border: Border.all(
+            color: selected ? MkColors.brand : const Color(0xFFE6E6E6)),
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 10)],
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(sub.name,
-                    style: GoogleFonts.roboto(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: MkColors.ink)),
-                const SizedBox(height: 8),
-                Row(
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(Icons.star_rounded,
-                        size: 16, color: MkDetail.star),
-                    const SizedBox(width: 4),
-                    Text(rating.toStringAsFixed(1),
-                        style: GoogleFonts.roboto(
-                            fontSize: 12, color: MkDetail.text2)),
-                    const SizedBox(width: 2),
-                    Text('($reviewsCount Reviews)',
-                        style: GoogleFonts.roboto(
-                            fontSize: 12,
-                            color: MkDetail.grey,
-                            decoration: TextDecoration.underline)),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                    [
-                      formatStoreMoney(sub.price),
-                      if (hoursLabel.isNotEmpty) hoursLabel,
-                    ].join('  •  '),
-                    style: GoogleFonts.roboto(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: MkColors.ink)),
-                if (sub.description.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(sub.description,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.roboto(
-                          fontSize: 12, color: MkDetail.text2, height: 1.45)),
-                ],
-                const SizedBox(height: 10),
-                GestureDetector(
-                  onTap: () => _details(context),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text('View Details',
-                          style: GoogleFonts.roboto(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w500,
-                              color: MkColors.brand)),
-                      const SizedBox(width: 6),
-                      const Icon(LucideIcons.chevronRight,
-                          size: 18, color: MkColors.brand),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 106,
-            child: Column(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: SizedBox(
-                    height: 96,
-                    width: 106,
-                    child: StoreItemImage(
-                      imageUrl: sub.imageUrl,
-                      icon: LucideIcons.briefcaseBusiness,
-                      fit: BoxFit.cover,
-                      debugLabel: 'mk-subservice',
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (!selected)
-                  SizedBox(
-                    height: 40,
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () => onChanged(1),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: MkColors.brand,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8)),
-                        padding: EdgeInsets.zero,
+                    Text(sub.name,
+                        style: mkSegoe(14,
+                            weight: FontWeight.w600, height: 1.4)),
+                    if (sub.description.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(sub.description,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: mkSegoe(14,
+                              color: const Color(0xFF272B36), height: 1.45)),
+                      GestureDetector(
+                        onTap: () => _details(context),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('Read All',
+                                style: GoogleFonts.notoSans(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: MkColors.brand)),
+                            const SizedBox(width: 4),
+                            const RotatedBox(
+                              quarterTurns: 1,
+                              child: _MkSvg(
+                                  'assets/store/marketplace/detail/chevron_down_pink.svg',
+                                  20),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Text('Add',
-                          style: GoogleFonts.manrope(
-                              fontSize: 16, fontWeight: FontWeight.w600)),
-                    ),
-                  )
-                else
-                  Container(
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: MkColors.brand),
-                    ),
-                    child: Row(
+                    ],
+                    const Spacer(),
+                    const SizedBox(height: 8),
+                    Row(
                       children: [
-                        Expanded(
-                          child: IconButton(
-                            padding: EdgeInsets.zero,
-                            onPressed: () => onChanged(quantity - 1),
-                            icon: const Icon(LucideIcons.minus,
-                                size: 18, color: MkDetail.text2),
+                        Text(formatStoreMoney(sub.price),
+                            style: mkSegoe(20,
+                                weight: FontWeight.w600,
+                                color: MkColors.brand)),
+                        if (hoursLabel.isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            width: 5,
+                            height: 5,
+                            decoration: const BoxDecoration(
+                                color: Colors.black, shape: BoxShape.circle),
                           ),
-                        ),
-                        Text('$quantity',
-                            style: GoogleFonts.roboto(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: MkColors.ink)),
-                        Expanded(
-                          child: IconButton(
-                            padding: EdgeInsets.zero,
-                            onPressed: sub.allowMultiple
-                                ? () => onChanged(quantity + 1)
-                                : null,
-                            icon: Icon(LucideIcons.plus,
-                                size: 18,
-                                color: sub.allowMultiple
-                                    ? MkDetail.text2
-                                    : MkDetail.line),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(hoursLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: mkSegoe(14,
+                                    color: const Color(0xFF272B36))),
                           ),
-                        ),
+                        ],
                       ],
                     ),
-                  ),
-                if (sub.optionCount > 0) ...[
-                  const SizedBox(height: 4),
-                  Text('${sub.optionCount} options',
-                      style: GoogleFonts.roboto(
-                          fontSize: 12, color: MkDetail.grey2)),
-                ],
-              ],
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
+            const SizedBox(width: 16),
+            SizedBox(
+              width: 106,
+              child: Column(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SizedBox(
+                      height: 96,
+                      width: 106,
+                      child: StoreItemImage(
+                        imageUrl: sub.imageUrl,
+                        icon: LucideIcons.briefcaseBusiness,
+                        fit: BoxFit.cover,
+                        debugLabel: 'mk-subservice',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (!selected)
+                    SizedBox(
+                      height: 40,
+                      width: double.infinity,
+                      child: FilledButton(
+                        onPressed: () => onChanged(1),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: MkColors.brand,
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8)),
+                          padding: EdgeInsets.zero,
+                        ),
+                        child: Text('Add',
+                            style: mkSegoe(16,
+                                weight: FontWeight.w600,
+                                color: Colors.white)),
+                      ),
+                    )
+                  else
+                    Container(
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: MkColors.brand),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x96FA3F5E), blurRadius: 4),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: IconButton(
+                              padding: EdgeInsets.zero,
+                              tooltip: 'Remove one',
+                              onPressed: () => onChanged(quantity - 1),
+                              icon: const _MkSvg(
+                                  'assets/store/marketplace/detail/minus.svg',
+                                  24),
+                            ),
+                          ),
+                          Text('$quantity', style: mkSegoe(16)),
+                          Expanded(
+                            child: IconButton(
+                              padding: EdgeInsets.zero,
+                              tooltip: 'Add one',
+                              onPressed: sub.allowMultiple
+                                  ? () => onChanged(quantity + 1)
+                                  : null,
+                              icon: Opacity(
+                                opacity: sub.allowMultiple ? 1 : 0.3,
+                                child: const _MkSvg(
+                                    'assets/store/marketplace/detail/plus.svg',
+                                    24),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  if (sub.optionCount > 0) ...[
+                    const SizedBox(height: 4),
+                    Text('${sub.optionCount} options',
+                        style: mkSegoe(12, color: MkDetail.grey2)),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
+}
+
+class _MkSvg extends StatelessWidget {
+  final String asset;
+  final double size;
+  const _MkSvg(this.asset, this.size);
+
+  @override
+  Widget build(BuildContext context) =>
+      SvgPicture.asset(asset, width: size, height: size);
 }
 
 class _MkProviderCard extends StatelessWidget {
@@ -1070,7 +968,7 @@ class _MkProviderCard extends StatelessWidget {
                       child: Text(creator.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.sourceSans3(
+                          style: GoogleFonts.notoSans(
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
                               color: MkColors.ink)),
@@ -1085,7 +983,7 @@ class _MkProviderCard extends StatelessWidget {
                   Text(creator.subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.roboto(
+                      style: GoogleFonts.notoSans(
                           fontSize: 14, color: const Color(0xFF434343))),
                 ],
               ),
@@ -1131,15 +1029,13 @@ class _MkServiceBottomBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Figma 992:28459 — 68pt white bar, Segoe 16/20, 48pt pink pill.
     return Container(
       padding: EdgeInsets.fromLTRB(
-          16, 12, 16, MediaQuery.of(context).padding.bottom + 12),
+          16, 8, 16, MediaQuery.paddingOf(context).bottom + 8),
       decoration: const BoxDecoration(
         color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-              color: Color(0x1A000000), blurRadius: 10, offset: Offset(0, -2)),
-        ],
+        boxShadow: [BoxShadow(color: Color(0x33000000), blurRadius: 5)],
       ),
       child: Row(
         children: [
@@ -1156,21 +1052,15 @@ class _MkServiceBottomBar extends StatelessWidget {
                         ? 'No services selected'
                         : '$selectedCount Service${selectedCount == 1 ? '' : 's'} Selected',
                     maxLines: 1,
-                    style: GoogleFonts.roboto(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w500,
-                        color: MkDetail.grey),
+                    style: mkSegoe(16, color: const Color(0xFF555964)),
                   ),
                 ),
                 const SizedBox(height: 4),
-                Text(total,
-                    style: GoogleFonts.roboto(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w500,
-                        color: MkColors.ink)),
+                Text(total, style: mkSegoe(20, weight: FontWeight.w600)),
               ],
             ),
           ),
+          const SizedBox(width: 16),
           SizedBox(
             height: 48,
             child: FilledButton(
@@ -1179,16 +1069,21 @@ class _MkServiceBottomBar extends StatelessWidget {
                 backgroundColor: MkColors.brand,
                 disabledBackgroundColor: const Color(0xFFE0E0E0),
                 shape: const StadiumBorder(),
-                padding: const EdgeInsets.symmetric(horizontal: 18),
+                padding: const EdgeInsets.symmetric(horizontal: 24),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text('Set Availability',
-                      style: GoogleFonts.roboto(
-                          fontSize: 16, fontWeight: FontWeight.w500)),
-                  const SizedBox(width: 6),
-                  const Icon(LucideIcons.chevronRight, size: 20),
+                      style: GoogleFonts.notoSans(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w500,
+                          color: Colors.white)),
+                  const SizedBox(width: 8),
+                  SvgPicture.asset(
+                      'assets/store/marketplace/detail/arrow_right_white.svg',
+                      width: 20,
+                      height: 20),
                 ],
               ),
             ),
