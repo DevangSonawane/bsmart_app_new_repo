@@ -221,8 +221,11 @@ class MkCategoryPanelRow extends StatelessWidget {
                             bottom: 0,
                             width: panel.artWidth,
                             height: panel.artHeight,
+                            // Fit by height: portrait photos (Beauty,
+                            // Fashion) show whole instead of losing the
+                            // head; wider art still crops at the sides.
                             child: Image.asset('$_asset/${panel.art}.webp',
-                                fit: BoxFit.cover,
+                                fit: BoxFit.fitHeight,
                                 alignment: Alignment.bottomCenter),
                           ),
                           Positioned(

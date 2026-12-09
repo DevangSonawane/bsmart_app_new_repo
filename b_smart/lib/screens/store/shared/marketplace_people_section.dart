@@ -586,9 +586,15 @@ class MkCreatorsByCategory extends StatelessWidget {
               right: 0,
               bottom: 0,
               child: IgnorePointer(
+                // Keep the art's proportions: `fill` squashed it on phones
+                // narrower than the 402pt design.
                 child: Image.asset(
                   '$_asset/creatorcat_${cat.asset}.webp',
-                  fit: BoxFit.fill,
+                  // Always full height (Figma offset to the card bottom);
+                  // on narrow cards the left edge is trimmed instead of the
+                  // art shrinking and floating.
+                  fit: BoxFit.fitHeight,
+                  alignment: Alignment.bottomRight,
                 ),
               ),
             ),

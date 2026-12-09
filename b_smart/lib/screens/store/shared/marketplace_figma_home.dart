@@ -393,8 +393,7 @@ class MkSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // Figma "Search Bar" (node 1030:7959): 40pt, radius 12, Segoe UI 14.
-    final style =
-        mkFont(fontSize: 14, color: const Color(0xFF555964));
+    final style = mkFont(fontSize: 14, color: const Color(0xFF555964));
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -557,7 +556,8 @@ class MkHero extends StatelessWidget {
           if (showBanner && banner == null && !textOnly)
             MkIllustratedBanner(
               title: 'Discover products &\nservices from creators',
-              body: 'Explore unique finds, exciting\nservices & creator favourites.',
+              body:
+                  'Explore unique finds, exciting\nservices & creator favourites.',
               image: '$_asset/hero_creator.webp',
               imageWidth: 179,
               imageHeight: 185,
@@ -944,8 +944,8 @@ class _SubCategoryTile extends StatelessWidget {
                 children: [
                   Text(
                     'Show All',
-                    style: mkFont(
-                        fontSize: 12, color: Colors.black, height: 1.45),
+                    style:
+                        mkFont(fontSize: 12, color: Colors.black, height: 1.45),
                   ),
                   const SizedBox(width: 4),
                   RotatedBox(
@@ -1309,8 +1309,8 @@ class _BCoinsTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text('View',
-                      style: mkFont(
-                          fontSize: 10, color: Colors.white, height: 1)),
+                      style:
+                          mkFont(fontSize: 10, color: Colors.white, height: 1)),
                   const SizedBox(width: 4),
                   SvgPicture.asset('$_mkHeaderIcons/arrow_right_small.svg',
                       width: 11.5, height: 11.5),
@@ -2319,107 +2319,117 @@ class MkProductCard extends StatelessWidget {
                     debugLabel: 'mk-product-card',
                   ),
                 ),
-                // Frosted info panel that fades the photo into white.
+                // Frosted info panel that fades the photo into white
+                // (Figma: background blur 10 under the gradient).
                 Padding(
                   padding: const EdgeInsets.only(top: 178),
-                  child: Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0x2EFFFFFF),
-                          Color(0x78FFFFFF),
-                          Colors.white,
-                        ],
-                        stops: [0.0066, 0.4959, 0.8189],
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (seller != null) ...[
-                          Row(
-                            children: [
-                              ClipOval(
-                                child: SizedBox(
-                                  width: 22,
-                                  height: 22,
-                                  child: avatar == null
-                                      ? ColoredBox(
-                                          color: const Color(0xFF1B1F4A),
-                                          child: Center(
-                                            child: Text(
-                                              seller.characters.first
-                                                  .toUpperCase(),
-                                              style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w700),
-                                            ),
-                                          ),
-                                        )
-                                      : StoreItemImage(
-                                          imageUrl: avatar,
-                                          icon: LucideIcons.user,
-                                          fit: BoxFit.cover,
-                                          debugLabel: 'mk-seller-avatar',
+                  child: ClipRect(
+                      child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                          child: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0x2EFFFFFF),
+                                  Color(0x78FFFFFF),
+                                  Colors.white,
+                                ],
+                                stops: [0.0066, 0.4959, 0.8189],
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                if (seller != null) ...[
+                                  Row(
+                                    children: [
+                                      ClipOval(
+                                        child: SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: avatar == null
+                                              ? ColoredBox(
+                                                  color:
+                                                      const Color(0xFF1B1F4A),
+                                                  child: Center(
+                                                    child: Text(
+                                                      seller.characters.first
+                                                          .toUpperCase(),
+                                                      style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 11,
+                                                          fontWeight:
+                                                              FontWeight.w700),
+                                                    ),
+                                                  ),
+                                                )
+                                              : StoreItemImage(
+                                                  imageUrl: avatar,
+                                                  icon: LucideIcons.user,
+                                                  fit: BoxFit.cover,
+                                                  debugLabel:
+                                                      'mk-seller-avatar',
+                                                ),
                                         ),
-                                ),
-                              ),
-                              const SizedBox(width: 2.3),
-                              Text('by ', style: _segoe(12, height: 1.4)),
-                              Expanded(
-                                child: Text(
-                                  seller,
-                                  maxLines: 1,
+                                      ),
+                                      const SizedBox(width: 2.3),
+                                      Text('by ',
+                                          style: _segoe(12, height: 1.4)),
+                                      Expanded(
+                                        child: Text(
+                                          seller,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: _segoe(12, height: 1.4),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                ],
+                                Text(
+                                  item.title,
+                                  maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: _segoe(12, height: 1.4),
+                                  style: _segoe(14,
+                                      weight: FontWeight.w600,
+                                      color: const Color(0xFF0F1014),
+                                      height: 1.4,
+                                      letterSpacing: 0.35),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                        ],
-                        Text(
-                          item.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: _segoe(14,
-                              weight: FontWeight.w600,
-                              color: const Color(0xFF0F1014),
-                              height: 1.4,
-                              letterSpacing: 0.35),
-                        ),
-                        if (!_isService || isNew) ...[
-                          const SizedBox(height: 4),
-                          Row(
-                            children: [
-                              if (!_isService)
-                                _CardTag(
-                                  label: inStock ? 'In stock' : 'Out of stock',
-                                  background: inStock
-                                      ? const Color(0xFFB5FAC8)
-                                      : const Color(0xFFFFD6DC),
-                                  foreground: inStock
-                                      ? const Color(0xFF034214)
-                                      : const Color(0xFF8A0017),
-                                ),
-                              if (!_isService && isNew)
-                                const SizedBox(width: 6.4),
-                              if (isNew)
-                                const _CardTag(
-                                  label: 'New',
-                                  background: Color(0xFFF4D779),
-                                  foreground: Color(0xFF564003),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                                if (!_isService || isNew) ...[
+                                  const SizedBox(height: 4),
+                                  Row(
+                                    children: [
+                                      if (!_isService)
+                                        _CardTag(
+                                          label: inStock
+                                              ? 'In stock'
+                                              : 'Out of stock',
+                                          background: inStock
+                                              ? const Color(0xFFB5FAC8)
+                                              : const Color(0xFFFFD6DC),
+                                          foreground: inStock
+                                              ? const Color(0xFF034214)
+                                              : const Color(0xFF8A0017),
+                                        ),
+                                      if (!_isService && isNew)
+                                        const SizedBox(width: 6.4),
+                                      if (isNew)
+                                        const _CardTag(
+                                          label: 'New',
+                                          background: Color(0xFFF4D779),
+                                          foreground: Color(0xFF564003),
+                                        ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ))),
                 ),
                 if (rating != null)
                   Positioned(
@@ -2509,20 +2519,20 @@ class MkProductCard extends StatelessWidget {
                             TextSpan(children: [
                               TextSpan(
                                 text: '₹ ',
-                                style: _segoe(10,
-                                    color: const Color(0xFF555964)),
+                                style:
+                                    _segoe(10, color: const Color(0xFF555964)),
                               ),
                               TextSpan(
-                                text: formatStoreMoney(mrp)
-                                    .replaceFirst('₹', ''),
+                                text:
+                                    formatStoreMoney(mrp).replaceFirst('₹', ''),
                                 style: _segoe(10,
                                     color: const Color(0xFF555964),
                                     decoration: TextDecoration.lineThrough),
                               ),
                               TextSpan(
                                 text: ' ($discount% OFF)',
-                                style: _segoe(10,
-                                    color: const Color(0xFF00BD32)),
+                                style:
+                                    _segoe(10, color: const Color(0xFF00BD32)),
                               ),
                             ]),
                             maxLines: 1,
@@ -2679,6 +2689,7 @@ class _PillCartButton extends StatelessWidget {
     );
   }
 }
+
 class _Tag extends StatelessWidget {
   final String label;
   final Color background;

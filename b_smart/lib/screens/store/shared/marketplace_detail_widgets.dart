@@ -246,8 +246,11 @@ class MkPrimaryButton extends StatelessWidget {
                         Icon(icon, size: 20, color: fg),
                         const SizedBox(width: 10),
                       ],
-                      Text(
+                      Flexible(
+                          child: Text(
                         label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.roboto(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
@@ -255,7 +258,7 @@ class MkPrimaryButton extends StatelessWidget {
                               ? fg
                               : const Color(0xFF8A8A8A),
                         ),
-                      ),
+                      )),
                       if (trailingIcon != null) ...[
                         const SizedBox(width: 8),
                         Icon(trailingIcon, size: 20, color: fg),
@@ -601,8 +604,7 @@ class _MkReadMoreTextState extends State<MkReadMoreText> {
 
   @override
   Widget build(BuildContext context) {
-    final style =
-        mkFont(fontSize: 14, color: MkDetail.text2, height: 1.43);
+    final style = mkFont(fontSize: 14, color: MkDetail.text2, height: 1.43);
     return LayoutBuilder(builder: (context, c) {
       final tp = TextPainter(
         text: TextSpan(text: widget.text, style: style),
@@ -630,8 +632,7 @@ class _MkReadMoreTextState extends State<MkReadMoreText> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(_expanded ? 'Read less' : 'Read more',
-                      style: mkFont(
-                          fontSize: 16, fontWeight: FontWeight.w500)),
+                      style: mkFont(fontSize: 16, fontWeight: FontWeight.w500)),
                   const SizedBox(width: 6),
                   Icon(_expanded
                       ? LucideIcons.chevronUp
@@ -795,8 +796,7 @@ class MkRatingsSummary extends StatelessWidget {
                   MkStars(rating: rating, size: 22),
                   const SizedBox(height: 4),
                   Text('($reviewsCount Reviews)',
-                      style: mkFont(
-                          fontSize: 14, color: MkDetail.text2)),
+                      style: mkFont(fontSize: 14, color: MkDetail.text2)),
                 ],
               ),
             ],
@@ -812,8 +812,7 @@ class MkRatingsSummary extends StatelessWidget {
                   SizedBox(
                     width: 12,
                     child: Text('$star',
-                        style: mkFont(
-                            fontSize: 14, color: MkColors.ink)),
+                        style: mkFont(fontSize: 14, color: MkColors.ink)),
                   ),
                   const Icon(Icons.star_rounded,
                       size: 16, color: MkDetail.star),
@@ -834,8 +833,7 @@ class MkRatingsSummary extends StatelessWidget {
                     width: 36,
                     child: Text('${((breakdown[star] ?? 0) * 100).round()}%',
                         textAlign: TextAlign.right,
-                        style: mkFont(
-                            fontSize: 14, color: MkDetail.text2)),
+                        style: mkFont(fontSize: 14, color: MkDetail.text2)),
                   ),
                 ],
               ),
@@ -905,8 +903,7 @@ class MkReviewCard extends StatelessWidget {
                       Text(review.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: mkFont(
-                              fontSize: 12, color: MkColors.ink)),
+                          style: mkFont(fontSize: 12, color: MkColors.ink)),
                   ],
                 ),
               ),
@@ -922,8 +919,7 @@ class MkReviewCard extends StatelessWidget {
                             color: MkColors.ink)),
                     TextSpan(
                         text: '/5',
-                        style: mkFont(
-                            fontSize: 16, color: MkDetail.grey)),
+                        style: mkFont(fontSize: 16, color: MkDetail.grey)),
                   ])),
                   MkStars(rating: review.rating, size: 18),
                 ],
@@ -945,8 +941,7 @@ class MkReviewCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(t,
-                        style: mkFont(
-                            fontSize: 12, color: MkDetail.text2)),
+                        style: mkFont(fontSize: 12, color: MkDetail.text2)),
                   ),
               ],
             ),
@@ -954,8 +949,8 @@ class MkReviewCard extends StatelessWidget {
           if (review.text.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(review.text,
-                style: mkFont(
-                    fontSize: 14, color: MkDetail.text2, height: 1.43)),
+                style:
+                    mkFont(fontSize: 14, color: MkDetail.text2, height: 1.43)),
           ],
           if (review.photos.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -1030,8 +1025,8 @@ class _MkReviewsSectionState extends State<MkReviewsSection> {
                     BorderSide(color: selected ? MkColors.brand : MkColors.ink),
               ),
             ),
-            child: Text(label,
-                style: mkFont(fontSize: 14, color: MkColors.ink)),
+            child:
+                Text(label, style: mkFont(fontSize: 14, color: MkColors.ink)),
           ),
         );
     return Column(
@@ -1077,8 +1072,8 @@ class _MkReviewsSectionState extends State<MkReviewsSection> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text('Read all reviews',
-                        style: mkFont(
-                            fontSize: 16, fontWeight: FontWeight.w500)),
+                        style:
+                            mkFont(fontSize: 16, fontWeight: FontWeight.w500)),
                     const SizedBox(width: 6),
                     const Icon(LucideIcons.chevronRight, size: 20),
                   ],

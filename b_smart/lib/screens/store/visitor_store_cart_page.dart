@@ -347,8 +347,8 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
     } else if (widget.showContinueShopping || widget.showBackButton) {
       Navigator.of(context).maybePop();
     } else {
-      Navigator.of(context)
-          .pushNamedAndRemoveUntil('/home', (route) => route.isFirst);
+      // Store home, not the bSmart app home.
+      Navigator.of(context).pushNamed('/store');
     }
   }
 
@@ -520,8 +520,8 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
                           decoration: TextDecoration.underline),
                     ),
                   ]),
-                  style: mkFont(
-                      fontSize: 14, color: MkDetail.text2, height: 1.55),
+                  style:
+                      mkFont(fontSize: 14, color: MkDetail.text2, height: 1.55),
                 ),
               ),
               if (_selectedProducts.isNotEmpty && _chosenServices.isNotEmpty)
@@ -529,8 +529,7 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Text(
                     'Products are paid first; your selected services stay in the cart to book next.',
-                    style:
-                        mkFont(fontSize: 12, color: MkDetail.grey),
+                    style: mkFont(fontSize: 12, color: MkDetail.grey),
                   ),
                 ),
               const SizedBox(height: 24),
@@ -694,8 +693,8 @@ class _RoundStepper extends StatelessWidget {
                   'assets/store/marketplace/detail/$icon.svg',
                   width: 18,
                   height: 18,
-                  colorFilter: const ColorFilter.mode(
-                      Colors.black, BlendMode.srcIn)),
+                  colorFilter:
+                      const ColorFilter.mode(Colors.black, BlendMode.srcIn)),
             ),
           ),
         ),
@@ -708,8 +707,8 @@ class _RoundStepper extends StatelessWidget {
           _btn('minus', onMinus, 'Decrease quantity'),
           SizedBox(
             width: 28,
-            child: Text('$value',
-                textAlign: TextAlign.center, style: mkSegoe(16)),
+            child:
+                Text('$value', textAlign: TextAlign.center, style: mkSegoe(16)),
           ),
           _btn('plus', onPlus, 'Increase quantity'),
         ],
@@ -947,8 +946,7 @@ class _ServiceLineCard extends StatelessWidget {
                             text: slotLabel.isEmpty
                                 ? 'No slot picked'
                                 : slotLabel,
-                            style: mkSegoe(12,
-                                color: const Color(0xFF555964))),
+                            style: mkSegoe(12, color: const Color(0xFF555964))),
                         TextSpan(
                             text: '   Change',
                             style: mkSegoe(12,
@@ -977,10 +975,10 @@ class _ServiceLineCard extends StatelessWidget {
               int.tryParse('${s['quantity']}') ?? 1,
               (prices['${s['name']}'] ?? 0) *
                   (int.tryParse('${s['quantity']}') ?? 1),
-              onMinus: () => onQuantity('${s['name']}',
-                  (int.tryParse('${s['quantity']}') ?? 1) - 1),
-              onPlus: () => onQuantity('${s['name']}',
-                  (int.tryParse('${s['quantity']}') ?? 1) + 1),
+              onMinus: () => onQuantity(
+                  '${s['name']}', (int.tryParse('${s['quantity']}') ?? 1) - 1),
+              onPlus: () => onQuantity(
+                  '${s['name']}', (int.tryParse('${s['quantity']}') ?? 1) + 1),
               onDelete: () => onQuantity('${s['name']}', 0),
             ),
           if (item != null)
@@ -995,8 +993,8 @@ class _ServiceLineCard extends StatelessWidget {
                     'assets/store/marketplace/detail/plus_brand.svg',
                     width: 20,
                     height: 20),
-                label: Text('Add more',
-                    style: mkSegoe(16, color: MkColors.brand)),
+                label:
+                    Text('Add more', style: mkSegoe(16, color: MkColors.brand)),
               ),
             ),
         ],
@@ -1100,27 +1098,26 @@ class _BillSummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final green =
-        mkFont(fontSize: 14, color: const Color(0xFF128A3E));
+    final green = mkFont(fontSize: 14, color: const Color(0xFF128A3E));
     Widget row(String label, String value, {TextStyle? style}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
             children: [
+              // Figma: Segoe 14 on one line, value right-aligned.
               Expanded(
                 child: Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: style ??
                         mkFont(
-                            fontSize: 16,
+                            fontSize: 14,
                             color: MkDetail.text2,
                             decoration: TextDecoration.underline,
                             decorationStyle: TextDecorationStyle.dotted)),
               ),
+              const SizedBox(width: 12),
               Text(value,
-                  style: style ??
-                      mkFont(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          color: MkColors.ink)),
+                  style: style ?? mkFont(fontSize: 14, color: MkColors.ink)),
             ],
           ),
         );
@@ -1144,7 +1141,7 @@ class _BillSummary extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!compact)
-            Text('Bill Summary', style: mkSegoe(20, weight: FontWeight.w600)),
+            Text('Bill Summary', style: mkSegoe(18, weight: FontWeight.w600)),
           if (products.isNotEmpty) ...[
             head(LucideIcons.shoppingBag, 'Products'),
             for (final l in products)
@@ -1185,8 +1182,7 @@ class _BillSummary extends StatelessWidget {
                   const SizedBox(width: 8),
                   Expanded(child: Text('You are saving!', style: green)),
                   Text(formatStoreMoney(saving),
-                      style: green.copyWith(
-                          fontSize: 16, fontWeight: FontWeight.w600)),
+                      style: green.copyWith(fontSize: 16)),
                 ],
               ),
             ),
@@ -1258,10 +1254,8 @@ class _ProceedBar extends StatelessWidget {
                           fontWeight: FontWeight.w500,
                           color: MkDetail.grey)),
                   Text(amount,
-                      style: mkFont(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
-                          color: MkColors.ink)),
+                      style: mkSegoe(20,
+                          weight: FontWeight.w600, color: MkColors.ink)),
                 ],
               ),
             ),
@@ -1306,8 +1300,7 @@ Widget _sheetHeader(BuildContext context, String title) => Column(
           child: Row(
             children: [
               Expanded(
-                child: Text(title,
-                    style: mkSegoe(20, weight: FontWeight.w600)),
+                child: Text(title, style: mkSegoe(20, weight: FontWeight.w600)),
               ),
               GestureDetector(
                 onTap: () => Navigator.of(context).pop(),
@@ -1404,8 +1397,8 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text('Voucher Applied',
-                                      style: mkSegoe(16,
-                                          weight: FontWeight.w600)),
+                                      style:
+                                          mkSegoe(16, weight: FontWeight.w600)),
                                   Text(
                                       'Applied automatically to your products and services',
                                       style: mkSegoe(12,
@@ -1437,8 +1430,7 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                             child: TextField(
                               controller: _coupon,
                               textAlign: TextAlign.start,
-                              style: mkFont(
-                                  fontSize: 16, color: MkColors.ink),
+                              style: mkFont(fontSize: 16, color: MkColors.ink),
                               decoration: InputDecoration(
                                 isDense: true,
                                 filled: false,
@@ -1447,8 +1439,8 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
                                 hintText: 'Enter coupon code',
-                                hintStyle: mkFont(
-                                    fontSize: 16, color: MkDetail.grey),
+                                hintStyle:
+                                    mkFont(fontSize: 16, color: MkDetail.grey),
                               ),
                             ),
                           ),
@@ -1482,8 +1474,8 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                             children: [
                               Expanded(
                                 child: Text('B-coins',
-                                    style: mkSegoe(18,
-                                        weight: FontWeight.w600)),
+                                    style:
+                                        mkSegoe(18, weight: FontWeight.w600)),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -1528,8 +1520,8 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                                   borderRadius: BorderRadius.circular(4),
                                   border: Border.all(color: MkDetail.grey),
                                 ),
-                                child: Text('$coins',
-                                    style: mkFont(fontSize: 14)),
+                                child:
+                                    Text('$coins', style: mkFont(fontSize: 14)),
                               ),
                             ],
                           ),
@@ -2058,12 +2050,10 @@ class _StepCard extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(title,
-                    style: mkSegoe(18, weight: FontWeight.w600)),
+                child: Text(title, style: mkSegoe(18, weight: FontWeight.w600)),
               ),
               Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
                   color: const Color(0xFFDCE8FB),
                   borderRadius: BorderRadius.circular(6),
@@ -2104,8 +2094,7 @@ class _StepCard extends StatelessWidget {
                       onTap: onChange,
                       child: Text('Change',
                           style: mkSegoe(16,
-                              weight: FontWeight.w600,
-                              color: MkColors.brand)),
+                              weight: FontWeight.w600, color: MkColors.brand)),
                     ),
                   ],
                 ),

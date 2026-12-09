@@ -601,8 +601,8 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
     }
 
     const gap = SizedBox(height: 16);
-    Widget pad(Widget child) =>
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
+    Widget pad(Widget child) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16), child: child);
 
     return Scaffold(
       backgroundColor: MkDetail.pageBg,
@@ -708,25 +708,28 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
                         ],
                       ),
                     ),
+                    // Center(widthFactor: 1) keeps the pill hugging its
+                    // label; Container(alignment:) grew to the full row.
                     Container(
                       height: 24,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
-                      alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: isOutOfStock
                             ? const Color(0xFFFFD6DC)
                             : const Color(0xFFD6FCE0),
                         borderRadius: BorderRadius.circular(61),
                       ),
-                      child: Text(
-                        isOutOfStock ? 'Out of Stock' : 'In Stock',
-                        style: mkFont(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: isOutOfStock
-                                ? const Color(0xFF8A0017)
-                                : const Color(0xFF034214)),
-                      ),
+                      child: Center(
+                          widthFactor: 1,
+                          child: Text(
+                            isOutOfStock ? 'Out of Stock' : 'In Stock',
+                            style: mkFont(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                color: isOutOfStock
+                                    ? const Color(0xFF8A0017)
+                                    : const Color(0xFF034214)),
+                          )),
                     ),
                   ],
                 ),
@@ -747,15 +750,17 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
                       Container(
                         height: 24,
                         padding: const EdgeInsets.symmetric(horizontal: 4),
-                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(4.7),
                           border: Border.all(
                               color: const Color(0xFF00BD32), width: 0.5),
                         ),
-                        child: Text('$discount% OFF',
-                            style: mkSegoe(14,
-                                color: const Color(0xFF00BD32), height: 1)),
+                        child: Center(
+                            widthFactor: 1,
+                            child: Text('$discount% OFF',
+                                style: mkSegoe(14,
+                                    color: const Color(0xFF00BD32),
+                                    height: 1))),
                       ),
                   ],
                 ),
@@ -805,7 +810,8 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
                   cover,
                 ),
             ],
-            selected: _selectedSize == null ? null : sizes.indexOf(_selectedSize!),
+            selected:
+                _selectedSize == null ? null : sizes.indexOf(_selectedSize!),
             onSelected: (i) {
               setState(() => _selectedSize = sizes[i]);
               _onVariantChanged();
@@ -825,7 +831,10 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
           pad(MkDeliveryCard(
             address: address == null
                 ? null
-                : '${address.pincode} - ${[address.city, address.name].where((e) => e.trim().isNotEmpty).join(', ')}',
+                : '${address.pincode} - ${[
+                    address.city,
+                    address.name
+                  ].where((e) => e.trim().isNotEmpty).join(', ')}',
             onChange: _pickAddress,
             badges: [
               (MkDeliveryCard.truck, 'Dispatched in $_dispatchLabel'),
@@ -981,8 +990,8 @@ class _MkSellerCard extends StatelessWidget {
                   Text(creator.subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: mkFont(
-                          fontSize: 14, color: const Color(0xFF434343))),
+                      style:
+                          mkFont(fontSize: 14, color: const Color(0xFF434343))),
                 ],
               ),
             ),
