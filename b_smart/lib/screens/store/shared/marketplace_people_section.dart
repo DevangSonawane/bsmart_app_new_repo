@@ -13,6 +13,7 @@ import '../store_models.dart';
 import 'marketplace_creator_page.dart';
 import 'marketplace_figma_home.dart';
 import 'store_shared_widgets.dart';
+import 'marketplace_font.dart';
 
 const _asset = 'assets/store/marketplace/home';
 
@@ -296,7 +297,7 @@ String mkCompactCount(int n) {
 
 // ─────────────────────────── Shared bits ───────────────────────────
 
-TextStyle _title() => GoogleFonts.notoSans(
+TextStyle _title() => mkFont(
       fontSize: 20,
       fontWeight: FontWeight.w600,
       color: MkColors.ink,
@@ -323,7 +324,7 @@ class MkSectionHeader extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Text(
                   'See All',
-                  style: GoogleFonts.notoSans(
+                  style: mkFont(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFFFA3F5E),
@@ -449,7 +450,7 @@ class MkFavoriteCreators extends StatelessWidget {
                         c.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
                           color: MkColors.ink,
@@ -460,7 +461,7 @@ class MkFavoriteCreators extends StatelessWidget {
                         c.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 12, color: MkColors.subtle),
                       ),
                     ],
@@ -600,7 +601,7 @@ class MkCreatorsByCategory extends StatelessWidget {
                 children: [
                   Text(
                     cat.title,
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                       fontSize: 14,
                       fontWeight: FontWeight.w600,
                       color: MkColors.ink,
@@ -610,7 +611,7 @@ class MkCreatorsByCategory extends StatelessWidget {
                   Text(
                     cat.subtitle,
                     maxLines: 2,
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                       fontSize: 12,
                       color: MkColors.subtle,
                       height: 1.58,
@@ -675,7 +676,7 @@ class MkPopularCreators extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: GoogleFonts.notoSans(
+                style: mkFont(
                   fontSize: 14,
                   fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
                   color: selected ? const Color(0xFFFA3F5E) : MkColors.ink,
@@ -776,7 +777,7 @@ class MkCreatorCard extends StatelessWidget {
                               creator.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.notoSans(
+                              style: mkFont(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w600,
                                 color: MkColors.ink,
@@ -795,7 +796,7 @@ class MkCreatorCard extends StatelessWidget {
                         creator.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 12, color: MkColors.subtle),
                       ),
                       const SizedBox(height: 4),
@@ -809,7 +810,7 @@ class MkCreatorCard extends StatelessWidget {
                                 : n < 0
                                     ? ''
                                     : '${mkCompactCount(n)} Follower${n == 1 ? '' : 's'}',
-                            style: GoogleFonts.notoSans(
+                            style: mkFont(
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: const Color(0xFFFA3F5E),
@@ -867,7 +868,7 @@ class MkCreatorCard extends StatelessWidget {
                     const SizedBox(width: 2),
                     Text(
                       '${(creator.rating ?? 0).toStringAsFixed(1)} (${creator.reviews})',
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                         fontSize: 14,
                         fontWeight: FontWeight.w500,
                         color: const Color(0xFF878787),
@@ -907,7 +908,7 @@ class MkPostServicesBanner extends StatelessWidget {
           children: [
             Text(
               'Post your Services',
-              style: GoogleFonts.notoSans(
+              style: mkFont(
                 fontSize: 18,
                 fontWeight: FontWeight.w600,
                 color: MkColors.ink,
@@ -916,7 +917,7 @@ class MkPostServicesBanner extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'Reach new customers and earn from your skills on bSmart.',
-              style: GoogleFonts.notoSans(fontSize: 12, color: MkColors.body),
+              style: mkFont(fontSize: 12, color: MkColors.body),
             ),
             const SizedBox(height: 12),
             MkPillButton(label: 'See Benefits', onTap: onSeeBenefits),
@@ -1027,28 +1028,17 @@ class MkPeopleHeroBanner extends StatelessWidget {
             Positioned(
               left: 16,
               top: 44,
-              width: (c.maxWidth - 16 - 16 - artW - 4).clamp(0.0, 186 * k),
+              width: 186 * k,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Meet the creators you love.',
-                    style: GoogleFonts.notoSans(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black,
-                      height: 1.33,
-                    ),
-                  ),
+                  MkFigmaLines(
+                      text: 'Meet the creators\nyou love.',
+                      style: mkHeroTitleStyle()),
                   const SizedBox(height: 8),
-                  Text(
-                    'Shop curated picks from creators and book experts who inspire you.',
-                    style: GoogleFonts.notoSans(
-                      fontSize: 14,
-                      color: const Color(0xFF272B36),
-                      height: 1.45,
-                    ),
-                  ),
+                  MkFigmaLines(
+                      text: 'Shop curated picks from\ncreators and book experts\nwho inspire you.',
+                      style: mkHeroBodyStyle()),
                 ],
               ),
             ),

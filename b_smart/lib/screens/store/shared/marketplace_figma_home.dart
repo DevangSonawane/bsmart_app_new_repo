@@ -16,6 +16,7 @@ import '../visitor_product_detail_page.dart';
 import '../visitor_service_detail_page.dart';
 import 'store_money.dart';
 import 'store_shared_widgets.dart';
+import 'marketplace_font.dart';
 
 const _asset = 'assets/store/marketplace/home';
 
@@ -75,7 +76,7 @@ class MkGreetingHeader extends StatelessWidget {
     final firstName = (userName ?? '').trim().split(RegExp(r'\s+')).first;
     final top = topStatusPadding ? MediaQuery.of(context).padding.top : 0.0;
     // Figma: Segoe UI Semibold / Bold 20 (Noto Sans stands in).
-    final greeting = GoogleFonts.notoSans(
+    final greeting = mkFont(
       fontSize: 20,
       fontWeight: FontWeight.w600,
       color: Colors.black,
@@ -226,7 +227,7 @@ class _BCoinsPillState extends State<_BCoinsPill> {
                 future: _balance,
                 builder: (context, snap) => Text(
                   snap.hasData ? '${snap.data}' : '–',
-                  style: GoogleFonts.notoSans(
+                  style: mkFont(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
                     height: 1.55,
@@ -393,7 +394,7 @@ class MkSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     // Figma "Search Bar" (node 1030:7959): 40pt, radius 12, Segoe UI 14.
     final style =
-        GoogleFonts.notoSans(fontSize: 14, color: const Color(0xFF555964));
+        mkFont(fontSize: 14, color: const Color(0xFF555964));
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -468,7 +469,7 @@ class MkPillButton extends StatelessWidget {
               children: [
                 Text(
                   label,
-                  style: GoogleFonts.notoSans(
+                  style: mkFont(
                     fontSize: 16,
                     color: Colors.white,
                     height: 1.1,
@@ -555,15 +556,14 @@ class MkHero extends StatelessWidget {
             ),
           if (showBanner && banner == null && !textOnly)
             MkIllustratedBanner(
-              title: 'Discover products & services from creators',
-              body:
-                  'Explore unique finds, exciting services & creator favourites.',
+              title: 'Discover products &\nservices from creators',
+              body: 'Explore unique finds, exciting\nservices & creator favourites.',
               image: '$_asset/hero_creator.webp',
               imageWidth: 179,
               imageHeight: 185,
               imageRight: 22,
               textTop: 33,
-              textWidth: 195,
+              textWidth: 215,
               onExplore: onExplore,
             ),
         ],
@@ -612,8 +612,6 @@ class MkIllustratedBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, c) {
       final k = (c.maxWidth / 402).clamp(0.8, 1.2);
-      final artLeft = c.maxWidth - (imageRight + imageWidth) * k;
-      final copyWidth = (artLeft - 16 - 4).clamp(0.0, textWidth * k);
       return SizedBox(
         height: height,
         child: Stack(
@@ -629,29 +627,14 @@ class MkIllustratedBanner extends StatelessWidget {
               left: 16,
               top: textTop,
               bottom: textTop == null ? textBottom : null,
-              width: copyWidth < 150 ? textWidth * k : copyWidth,
+              width: textWidth * k,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: GoogleFonts.notoSans(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black,
-                      height: 1.33,
-                    ),
-                  ),
+                  MkFigmaLines(text: title, style: mkHeroTitleStyle()),
                   const SizedBox(height: 8),
-                  Text(
-                    body,
-                    style: GoogleFonts.notoSans(
-                      fontSize: 14,
-                      color: const Color(0xFF272B36),
-                      height: 1.45,
-                    ),
-                  ),
+                  MkFigmaLines(text: body, style: mkHeroBodyStyle()),
                   const SizedBox(height: 8),
                   MkPillButton(label: 'Explore', onTap: onExplore),
                 ],
@@ -661,6 +644,47 @@ class MkIllustratedBanner extends StatelessWidget {
         ),
       );
     });
+  }
+}
+
+/// Hero copy styles (Figma: Segoe UI 20/600 at 26.6 line height, 14/400 at
+/// 20.3).
+TextStyle mkHeroTitleStyle() => mkFont(
+      fontSize: 20,
+      fontWeight: FontWeight.w600,
+      color: Colors.black,
+      height: 1.33,
+    );
+
+TextStyle mkHeroBodyStyle() => mkFont(
+      fontSize: 14,
+      color: const Color(0xFF272B36),
+      height: 1.45,
+    );
+
+/// Renders [text] with the line breaks given by `\n` (copied from the Figma
+/// frame) instead of re-wrapping it. The stand-in font is wider than Segoe
+/// UI, so free wrapping adds lines and pushes the copy into the artwork; a
+/// line that does not fit is scaled down slightly instead.
+class MkFigmaLines extends StatelessWidget {
+  final String text;
+  final TextStyle style;
+  const MkFigmaLines({super.key, required this.text, required this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final line in text.split('\n'))
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(line, maxLines: 1, softWrap: false, style: style),
+          ),
+      ],
+    );
   }
 }
 
@@ -920,7 +944,7 @@ class _SubCategoryTile extends StatelessWidget {
                 children: [
                   Text(
                     'Show All',
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                         fontSize: 12, color: Colors.black, height: 1.45),
                   ),
                   const SizedBox(width: 4),
@@ -1265,7 +1289,7 @@ class _BCoinsTile extends StatelessWidget {
               'Earn B-Coins, Enjoy More Savings!',
               maxLines: 3,
               textAlign: TextAlign.center,
-              style: GoogleFonts.notoSans(
+              style: mkFont(
                 fontSize: 10,
                 fontWeight: FontWeight.w600,
                 color: Colors.black,
@@ -1285,7 +1309,7 @@ class _BCoinsTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text('View',
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 10, color: Colors.white, height: 1)),
                   const SizedBox(width: 4),
                   SvgPicture.asset('$_mkHeaderIcons/arrow_right_small.svg',
@@ -1658,7 +1682,7 @@ class _ServiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final priceStyle = GoogleFonts.notoSans(
+    final priceStyle = mkFont(
       fontSize: 12,
       fontWeight: FontWeight.w700,
       color: MkColors.ink,
@@ -2242,7 +2266,7 @@ class MkProductCard extends StatelessWidget {
           double? height,
           double? letterSpacing,
           TextDecoration? decoration}) =>
-      GoogleFonts.notoSans(
+      mkFont(
         fontSize: size,
         fontWeight: weight,
         color: color,
@@ -2351,9 +2375,7 @@ class MkProductCard extends StatelessWidget {
                                   seller,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: _segoe(12,
-                                      height: 1.4,
-                                      decoration: TextDecoration.underline),
+                                  style: _segoe(12, height: 1.4),
                                 ),
                               ),
                             ],
@@ -2972,11 +2994,7 @@ class MkCompactProductCard extends StatelessWidget {
                               : Text.rich(
                                   TextSpan(children: [
                                     const TextSpan(text: 'by '),
-                                    TextSpan(
-                                      text: seller,
-                                      style: const TextStyle(
-                                          decoration: TextDecoration.underline),
-                                    ),
+                                    TextSpan(text: seller),
                                   ]),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

@@ -3,7 +3,6 @@
 // StoreMockState (GET my orders / my bookings) via TrackingOrder.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
@@ -17,6 +16,7 @@ import 'marketplace_figma_home.dart';
 import 'marketplace_order_actions.dart';
 import 'store_money.dart';
 import 'store_shared_widgets.dart';
+import 'marketplace_font.dart';
 
 // ─────────────────────────── helpers ───────────────────────────
 
@@ -103,7 +103,7 @@ Widget _tag(String label, {bool outlined = false}) => Container(
         border: outlined ? Border.all(color: MkDetail.grey) : null,
       ),
       child: Text(label,
-          style: GoogleFonts.notoSans(fontSize: 13, color: MkColors.ink)),
+          style: mkFont(fontSize: 13, color: MkColors.ink)),
     );
 
 /// Figma "My orders": blue Product / Service pill beside the status.
@@ -114,7 +114,7 @@ Widget _typePill(String label) => Container(
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(label,
-          style: GoogleFonts.notoSans(
+          style: mkFont(
               fontSize: 13,
               fontWeight: FontWeight.w500,
               color: const Color(0xFF2563C9))),
@@ -127,7 +127,7 @@ Widget _statusPill(String raw) {
     decoration:
         BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(8)),
     child: Text(TrackingOrder.prettyStatus(raw),
-        style: GoogleFonts.notoSans(
+        style: mkFont(
             fontSize: 13, fontWeight: FontWeight.w500, color: c.fg)),
   );
 }
@@ -165,7 +165,7 @@ Widget _infoLine(IconData icon, String text) => Padding(
             child: Text(text,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.notoSans(fontSize: 14, color: MkColors.ink)),
+                style: mkFont(fontSize: 14, color: MkColors.ink)),
           ),
         ],
       ),
@@ -265,7 +265,7 @@ class _MkMyOrdersPageState extends State<MkMyOrdersPage> {
                                     child: TextField(
                                       onChanged: (v) =>
                                           setState(() => _query = v.trim()),
-                                      style: GoogleFonts.notoSans(fontSize: 14),
+                                      style: mkFont(fontSize: 14),
                                       decoration: InputDecoration(
                                         isDense: true,
                                         filled: false,
@@ -273,7 +273,7 @@ class _MkMyOrdersPageState extends State<MkMyOrdersPage> {
                                         enabledBorder: InputBorder.none,
                                         focusedBorder: InputBorder.none,
                                         hintText: 'Search...',
-                                        hintStyle: GoogleFonts.notoSans(
+                                        hintStyle: mkFont(
                                             fontSize: 14,
                                             color: MkDetail.text2),
                                       ),
@@ -401,13 +401,13 @@ class _OrderCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text('Order ID #${_shortId(order.id)}',
-                          style: GoogleFonts.notoSans(
+                          style: mkFont(
                               fontSize: 18,
                               fontWeight: FontWeight.w500,
                               color: MkColors.ink)),
                     ),
                     Text(formatStoreMoney(order.amount),
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 16,
                             fontWeight: FontWeight.w500,
                             color: MkColors.ink)),
@@ -423,7 +423,7 @@ class _OrderCard extends StatelessWidget {
                         : '$itemCount Product${itemCount == 1 ? '' : 's'}',
                   ].join('  •  '),
                   style:
-                      GoogleFonts.notoSans(fontSize: 12, color: MkDetail.text2),
+                      mkFont(fontSize: 12, color: MkDetail.text2),
                 ),
               ],
             ),
@@ -434,7 +434,7 @@ class _OrderCard extends StatelessWidget {
             onPressed: () => _details(context),
             style: TextButton.styleFrom(foregroundColor: MkColors.brand),
             child: Text('View Details',
-                style: GoogleFonts.notoSans(
+                style: mkFont(
                     fontSize: 16, fontWeight: FontWeight.w500)),
           ),
         ],
@@ -617,7 +617,7 @@ class _OrderPartCardState extends State<_OrderPartCard> {
                     style:
                         const TextStyle(decoration: TextDecoration.underline)),
               ]),
-              style: GoogleFonts.notoSans(fontSize: 12, color: MkDetail.grey),
+              style: mkFont(fontSize: 12, color: MkDetail.grey),
             ),
           ],
           const SizedBox(height: 10),
@@ -636,7 +636,7 @@ class _OrderPartCardState extends State<_OrderPartCard> {
                     Text(o.isService ? o.title : (first?.title ?? o.title),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                             color: MkColors.ink)),
@@ -658,7 +658,7 @@ class _OrderPartCardState extends State<_OrderPartCard> {
                     if (!widget.compact && !o.isService && first != null) ...[
                       const SizedBox(height: 6),
                       Text(formatStoreMoney(first.price * first.quantity),
-                          style: GoogleFonts.notoSans(
+                          style: mkFont(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
                               color: MkColors.ink)),
@@ -729,11 +729,11 @@ class MkOrderDetailsPage extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(a,
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                         fontSize: 14, color: color ?? MkDetail.text2)),
               ),
               Text(b,
-                  style: GoogleFonts.notoSans(
+                  style: mkFont(
                       fontSize: 14,
                       fontWeight: bold ? FontWeight.w600 : FontWeight.w500,
                       color: color ?? MkColors.ink)),
@@ -757,7 +757,7 @@ class MkOrderDetailsPage extends StatelessWidget {
                       if (placed != null)
                         'Placed on ${DateFormat('d MMM, yyyy').format(placed)}',
                     ].join('  •  '),
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                         fontSize: 12, color: MkDetail.text2),
                   ),
                 ),
@@ -802,7 +802,7 @@ class MkOrderDetailsPage extends StatelessWidget {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text('Need help with this order?',
-                                style: GoogleFonts.notoSans(
+                                style: mkFont(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w500,
                                     color: MkColors.ink)),
@@ -828,11 +828,11 @@ class MkOrderDetailsPage extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Text('Order ID',
-                                    style: GoogleFonts.notoSans(
+                                    style: mkFont(
                                         fontSize: 14, color: MkDetail.text2)),
                               ),
                               Text('#${_shortId(order.id)}',
-                                  style: GoogleFonts.notoSans(
+                                  style: mkFont(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w500)),
                               const SizedBox(width: 6),
@@ -877,12 +877,12 @@ class MkOrderDetailsPage extends StatelessWidget {
                             children: [
                               Expanded(
                                 child: Text('Total Paid',
-                                    style: GoogleFonts.notoSans(
+                                    style: mkFont(
                                         fontSize: 16,
                                         fontWeight: FontWeight.w500)),
                               ),
                               Text(formatStoreMoney(order.amount),
-                                  style: GoogleFonts.notoSans(
+                                  style: mkFont(
                                       fontSize: 20,
                                       fontWeight: FontWeight.w600,
                                       color: MkColors.brand)),
@@ -900,7 +900,7 @@ class MkOrderDetailsPage extends StatelessWidget {
                               foregroundColor: MkDetail.grey,
                             ),
                             child: Text('Download Receipt',
-                                style: GoogleFonts.notoSans(
+                                style: mkFont(
                                     fontSize: 16, fontWeight: FontWeight.w500)),
                           ),
                         ),
@@ -963,7 +963,7 @@ class MkTrackOrderPage extends StatelessWidget {
                                           decoration:
                                               TextDecoration.underline)),
                                 ]),
-                                style: GoogleFonts.notoSans(
+                                style: mkFont(
                                     fontSize: 12, color: MkDetail.grey),
                               ),
                             const SizedBox(height: 4),
@@ -971,7 +971,7 @@ class MkTrackOrderPage extends StatelessWidget {
                                 order.isService
                                     ? order.title
                                     : (first?.title ?? order.title),
-                                style: GoogleFonts.notoSans(
+                                style: mkFont(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w500,
                                     color: MkColors.ink)),
@@ -995,7 +995,7 @@ class MkTrackOrderPage extends StatelessWidget {
                             const SizedBox(width: 10),
                             Text(
                                 'This ${order.isService ? 'booking' : 'order'} was cancelled',
-                                style: GoogleFonts.notoSans(fontSize: 16)),
+                                style: mkFont(fontSize: 16)),
                           ],
                         )
                       : Column(
@@ -1097,14 +1097,14 @@ class _TimelineRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title,
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 16,
                           fontWeight:
                               current ? FontWeight.w600 : FontWeight.w400,
                           color: MkColors.ink)),
                   const SizedBox(height: 4),
                   Text(subtitle,
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 12, color: MkDetail.grey2)),
                 ],
               ),
@@ -1166,14 +1166,14 @@ class _MkRatePageState extends State<MkRatePage> {
           child: Text.rich(TextSpan(children: [
             TextSpan(
                 text: t,
-                style: GoogleFonts.notoSans(
+                style: mkFont(
                     fontSize: 18,
                     fontWeight: FontWeight.w600,
                     color: MkColors.ink)),
             if (optional)
               TextSpan(
                   text: ' (optional)',
-                  style: GoogleFonts.notoSans(
+                  style: mkFont(
                       fontSize: 18, color: MkDetail.text2)),
           ])),
         );
@@ -1223,10 +1223,10 @@ class _MkRatePageState extends State<MkRatePage> {
                           children: [
                             if (seller.isNotEmpty)
                               Text('by $seller',
-                                  style: GoogleFonts.notoSans(
+                                  style: mkFont(
                                       fontSize: 12, color: MkDetail.grey)),
                             Text(o.title,
-                                style: GoogleFonts.notoSans(
+                                style: mkFont(
                                     fontSize: 14, fontWeight: FontWeight.w500)),
                           ],
                         ),
@@ -1245,7 +1245,7 @@ class _MkRatePageState extends State<MkRatePage> {
                         if (o.isService) ...[
                           Text(
                               '${rateTargets[i].title}  ·  Qty ${rateTargets[i].quantity}',
-                              style: GoogleFonts.notoSans(fontSize: 14)),
+                              style: mkFont(fontSize: 14)),
                           const Divider(height: 24),
                         ],
                         starRow(i),
@@ -1283,7 +1283,7 @@ class _MkRatePageState extends State<MkRatePage> {
                               ),
                             ),
                             child: Text(c,
-                                style: GoogleFonts.notoSans(
+                                style: mkFont(
                                     fontSize: 14,
                                     color: _good.contains(c)
                                         ? MkColors.brand
@@ -1305,7 +1305,7 @@ class _MkRatePageState extends State<MkRatePage> {
                     controller: _review,
                     maxLines: 5,
                     maxLength: 500,
-                    style: GoogleFonts.notoSans(fontSize: 14),
+                    style: mkFont(fontSize: 14),
                     decoration: InputDecoration(
                       filled: false,
                       border: InputBorder.none,
@@ -1313,7 +1313,7 @@ class _MkRatePageState extends State<MkRatePage> {
                       focusedBorder: InputBorder.none,
                       hintText:
                           'Tell others what you liked or what could be better',
-                      hintStyle: GoogleFonts.notoSans(
+                      hintStyle: mkFont(
                           fontSize: 14, color: MkDetail.grey2),
                     ),
                   ),
@@ -1332,7 +1332,7 @@ class _MkRatePageState extends State<MkRatePage> {
                       Expanded(
                         child: Text(
                           "Ratings can't be submitted yet — reviews are coming to bSmart soon.",
-                          style: GoogleFonts.notoSans(fontSize: 13),
+                          style: mkFont(fontSize: 13),
                         ),
                       ),
                     ],

@@ -106,6 +106,15 @@ flutter:
     - family: Lucide
       fonts:
         - asset: assets/fonts/lucide.ttf
+    # Marketplace only: Microsoft's open-source (OFL) metric-compatible
+    # stand-in for Segoe UI, the font used in the marketplace Figma file.
+    - family: Selawik
+      fonts:
+        - asset: assets/fonts/selawik/Selawik-Regular.ttf
+        - asset: assets/fonts/selawik/Selawik-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/selawik/Selawik-Bold.ttf
+          weight: 700
 
   assets:
     - assets/images/dashboard_sample.png

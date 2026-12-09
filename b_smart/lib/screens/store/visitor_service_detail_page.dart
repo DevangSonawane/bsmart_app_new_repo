@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -17,6 +16,7 @@ import 'shared/store_money.dart';
 import 'shared/store_shared_widgets.dart';
 import 'store_models.dart';
 import 'visitor_service_booking_flow_page.dart';
+import 'shared/marketplace_font.dart';
 
 class VisitorServiceDetailPage extends StatefulWidget {
   final String? ownerUserId;
@@ -783,7 +783,7 @@ class _MkSubCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text('Read All',
-                                style: GoogleFonts.notoSans(
+                                style: mkFont(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w600,
                                     color: MkColors.brand)),
@@ -968,7 +968,7 @@ class _MkProviderCard extends StatelessWidget {
                       child: Text(creator.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.notoSans(
+                          style: mkFont(
                               fontSize: 18,
                               fontWeight: FontWeight.w600,
                               color: MkColors.ink)),
@@ -983,7 +983,7 @@ class _MkProviderCard extends StatelessWidget {
                   Text(creator.subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 14, color: const Color(0xFF434343))),
                 ],
               ),
@@ -1075,7 +1075,7 @@ class _MkServiceBottomBar extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text('Set Availability',
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           color: Colors.white)),

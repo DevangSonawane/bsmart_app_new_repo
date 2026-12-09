@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -17,6 +16,7 @@ import 'store_address_book.dart';
 import 'store_models.dart';
 import 'store_saved_address_page.dart';
 import 'visitor_product_reviews_page.dart';
+import 'shared/marketplace_font.dart';
 
 class VisitorProductDetailData {
   final StoreMockCatalogItem item;
@@ -720,7 +720,7 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
                       ),
                       child: Text(
                         isOutOfStock ? 'Out of Stock' : 'In Stock',
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 12,
                             fontWeight: FontWeight.w500,
                             color: isOutOfStock
@@ -862,7 +862,7 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
                         onTap: () =>
                             openStoreSearch(context, query: product.category),
                         child: Text('See All',
-                            style: GoogleFonts.notoSans(
+                            style: mkFont(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w500,
                                 color: MkColors.brand)),
@@ -965,7 +965,7 @@ class _MkSellerCard extends StatelessWidget {
                         child: Text(creator.name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.notoSans(
+                            style: mkFont(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w600,
                                 color: MkColors.ink)),
@@ -981,7 +981,7 @@ class _MkSellerCard extends StatelessWidget {
                   Text(creator.subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 14, color: const Color(0xFF434343))),
                 ],
               ),

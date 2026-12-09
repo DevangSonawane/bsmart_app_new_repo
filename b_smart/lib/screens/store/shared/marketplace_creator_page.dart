@@ -5,7 +5,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../api/chat_api.dart';
@@ -20,6 +19,7 @@ import 'marketplace_figma_home.dart';
 import 'marketplace_people_section.dart';
 import 'marketplace_tab_sections.dart';
 import 'store_shared_widgets.dart';
+import 'marketplace_font.dart';
 
 enum _CreatorListing { all, products, services }
 
@@ -74,7 +74,7 @@ class MkTopBar extends StatelessWidget {
                         title!,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                           fontSize: 20,
                           fontWeight: FontWeight.w600,
                           color: Colors.black,
@@ -367,7 +367,7 @@ TextStyle _segoe(double size,
         {FontWeight weight = FontWeight.w400,
         Color color = Colors.black,
         double? height}) =>
-    GoogleFonts.notoSans(
+    mkFont(
         fontSize: size, fontWeight: weight, color: color, height: height);
 
 /// Figma "Creator store" profile card (node 769:11776).
@@ -516,7 +516,7 @@ class _ProfileCard extends StatelessWidget {
                         ),
                         child: Text(
                           t,
-                          style: GoogleFonts.notoSans(
+                          style: mkFont(
                             fontSize: 14,
                             fontWeight: FontWeight.w500,
                             color: const Color(0xFF564003),
@@ -588,7 +588,7 @@ class _ProfileCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text('Edit',
-                                style: GoogleFonts.notoSans(
+                                style: mkFont(
                                     fontSize: 16, color: MkColors.ink)),
                             const SizedBox(width: 8),
                             const Icon(LucideIcons.squarePen, size: 18),
@@ -715,7 +715,7 @@ class _CardButton extends StatelessWidget {
             children: [
               Text(
                 label,
-                style: GoogleFonts.notoSans(
+                style: mkFont(
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
                   color: filled ? Colors.white : MkColors.brand,
@@ -758,7 +758,7 @@ class _MostViewedStories extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: Text(
                       'See All',
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
                           color: MkColors.brand),
@@ -887,7 +887,7 @@ class _ListingSegments extends StatelessWidget {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                       fontSize: 16,
                       fontWeight: on ? FontWeight.w500 : FontWeight.w400,
                       color: on ? Colors.white : const Color(0xFF272B36),
@@ -906,7 +906,7 @@ class _ListingSegments extends StatelessWidget {
                   ),
                   child: Text(
                     '$count',
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                       fontSize: 12,
                       color: on ? MkColors.brand : Colors.black,
                     ),
@@ -976,7 +976,7 @@ class MkCountChip extends StatelessWidget {
           children: [
             Text(
               label,
-              style: GoogleFonts.notoSans(
+              style: mkFont(
                 fontSize: 14,
                 fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
                 color: selected ? const Color(0xFFFA3F5E) : MkColors.ink,
@@ -996,7 +996,7 @@ class MkCountChip extends StatelessWidget {
               ),
               child: Text(
                 '$count',
-                style: GoogleFonts.notoSans(
+                style: mkFont(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
                   color: selected ? Colors.white : const Color(0xFF272B36),

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -14,6 +13,7 @@ import 'shared/marketplace_people_section.dart';
 import 'shared/marketplace_tab_sections.dart';
 import 'shared/store_shared_widgets.dart';
 import 'store_models.dart';
+import 'shared/marketplace_font.dart';
 
 /// Marketplace search (Figma "Search", "Search results", "Filter Results",
 /// "Filters"). Live results come from `q` + `category` on
@@ -324,7 +324,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
               ),
             ),
             child: Text(label,
-                style: GoogleFonts.notoSans(
+                style: mkFont(
                     fontSize: 14,
                     color: _scope == s ? MkColors.brand : MkColors.ink)),
           ),
@@ -348,7 +348,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
             children: [
               Expanded(
                 child: Text('Recent Searches',
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                         fontSize: 20,
                         fontWeight: FontWeight.w600,
                         color: MkColors.ink)),
@@ -356,7 +356,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
               GestureDetector(
                 onTap: _clearRecent,
                 child: Text('Clear All',
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: MkColors.brand)),
@@ -381,7 +381,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(q,
-                          style: GoogleFonts.notoSans(
+                          style: mkFont(
                               fontSize: 16, color: MkColors.ink)),
                     ),
                     GestureDetector(
@@ -404,7 +404,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
         if (trending.isNotEmpty) ...[
           const SizedBox(height: 16),
           Text('Trending Now',
-              style: GoogleFonts.notoSans(
+              style: mkFont(
                   fontSize: 20,
                   fontWeight: FontWeight.w600,
                   color: MkColors.ink)),
@@ -430,7 +430,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                         const Icon(LucideIcons.trendingUp, size: 16),
                         const SizedBox(width: 8),
                         Text(t,
-                            style: GoogleFonts.notoSans(
+                            style: mkFont(
                                 fontSize: 12, color: MkColors.ink)),
                       ],
                     ),
@@ -522,7 +522,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                 children: [
                   Expanded(
                     child: Text(title,
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 20,
                             fontWeight: FontWeight.w600,
                             color: MkColors.ink)),
@@ -531,7 +531,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                     GestureDetector(
                       onTap: onSeeAll,
                       child: Text('See All',
-                          style: GoogleFonts.notoSans(
+                          style: mkFont(
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                               color: MkColors.brand)),
@@ -719,7 +719,7 @@ class _SearchHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = GoogleFonts.notoSans(fontSize: 14, color: MkColors.ink);
+    final style = mkFont(fontSize: 14, color: MkColors.ink);
     return Container(
       padding: EdgeInsets.fromLTRB(
           16, MediaQuery.of(context).padding.top + 14, 16, 14),
@@ -947,7 +947,7 @@ class _ResultTabs extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
                       Text(labels[s]!,
-                          style: GoogleFonts.notoSans(
+                          style: mkFont(
                               fontSize: 14,
                               fontWeight: s == selected
                                   ? FontWeight.w500
@@ -1006,7 +1006,7 @@ class _SubcategoryStrip extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text('All',
-                style: GoogleFonts.notoSans(
+                style: mkFont(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
                     color: MkColors.ink)),
@@ -1055,7 +1055,7 @@ class _SubcategoryStrip extends StatelessWidget {
                   Text(s.label,
                       maxLines: 2,
                       textAlign: TextAlign.center,
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 12, color: MkColors.ink)),
                 ],
               ),
@@ -1109,7 +1109,7 @@ class _FilterPill extends StatelessWidget {
               const SizedBox(width: 8),
             ],
             Text(label,
-                style: GoogleFonts.notoSans(
+                style: mkFont(
                     fontSize: icon != null ? 18 : 16,
                     fontWeight:
                         icon != null ? FontWeight.w500 : FontWeight.w400,
@@ -1123,7 +1123,7 @@ class _FilterPill extends StatelessWidget {
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text('$badge',
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                         fontSize: 12, color: Colors.white)),
               ),
             ],
@@ -1263,7 +1263,7 @@ class _FiltersPageState extends State<_FiltersPage> {
                 GestureDetector(
                   onTap: () => setState(() => _f = _Filters()),
                   child: Text('Reset All',
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 16,
                           fontWeight: FontWeight.w600,
                           color: MkColors.brand)),
@@ -1310,12 +1310,12 @@ class _FiltersPageState extends State<_FiltersPage> {
                               children: [
                                 Expanded(
                                   child: Text(_groups[g],
-                                      style: GoogleFonts.notoSans(
+                                      style: mkFont(
                                           fontSize: 12, color: MkColors.ink)),
                                 ),
                                 if (_groupCount(g) > 0)
                                   Text('${_groupCount(g)}',
-                                      style: GoogleFonts.notoSans(
+                                      style: mkFont(
                                           fontSize: 12, color: MkColors.ink)),
                               ],
                             ),
@@ -1332,7 +1332,7 @@ class _FiltersPageState extends State<_FiltersPage> {
                         Padding(
                           padding: const EdgeInsets.all(16),
                           child: Text('Nothing to choose here yet.',
-                              style: GoogleFonts.notoSans(
+                              style: mkFont(
                                   fontSize: 14, color: MkDetail.grey)),
                         ),
                       for (final o in options)
@@ -1349,7 +1349,7 @@ class _FiltersPageState extends State<_FiltersPage> {
                               children: [
                                 Expanded(
                                   child: Text(o.$1,
-                                      style: GoogleFonts.notoSans(
+                                      style: mkFont(
                                           fontSize: 14,
                                           color: o.$2
                                               ? MkColors.brand

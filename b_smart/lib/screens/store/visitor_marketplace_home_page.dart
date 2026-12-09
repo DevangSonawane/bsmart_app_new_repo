@@ -475,8 +475,8 @@ class _VisitorMarketplaceHomePageState
     // bar (same height as the other tabs' banners).
     final Widget? heroBanner = switch (_homeTab) {
       MkHomeTab.products => MkIllustratedBanner(
-          title: 'Discover Your Next Favourite',
-          body: 'Shop unique finds, trending products and creator collections.',
+          title: 'Discover Your\nNext Favourite',
+          body: 'Shop unique finds, trending\nproducts and creator\ncollections.',
           image: 'assets/store/marketplace/home/hero_products.webp',
           imageWidth: 202,
           imageHeight: 202,
@@ -486,9 +486,9 @@ class _VisitorMarketplaceHomePageState
           onExplore: () => _selectHomeTab(MkHomeTab.products),
         ),
       MkHomeTab.services => MkIllustratedBanner(
-          title: 'Services That Make Life Easier',
+          title: 'Services That Make\nLife Easier',
           body:
-              'From home care to personal services, find the right expert for every need.',
+              'From home care to personal\nservices, find the right expert\nfor every need.',
           image: 'assets/store/marketplace/home/hero_services.webp',
           imageWidth: 233.3,
           imageHeight: 136,

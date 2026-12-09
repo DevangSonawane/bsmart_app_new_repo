@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../api/api_exceptions.dart';
@@ -16,6 +15,7 @@ import 'store_models.dart';
 import 'store_order_tracking_page.dart';
 import 'store_saved_address_page.dart';
 import 'store_theme.dart';
+import 'shared/marketplace_font.dart';
 
 class VisitorProductPaymentPage extends StatefulWidget {
   final String amount;
@@ -140,10 +140,7 @@ class _VisitorProductPaymentPageState extends State<VisitorProductPaymentPage> {
                     amount: widget.amount,
                     bCoinsSavings: widget.bCoinsSavings,
                     coinsToUse: _coinsToUse,
-                    shippingAddress: address?.toShippingJson() ?? const {},
-                    addressLabel: address == null
-                        ? 'Add a delivery address'
-                        : '${address.name}\n${address.summaryLine}\nIndia',
+                    address: address,
                     enabled: address != null,
                   );
                 },
@@ -755,16 +752,14 @@ class _PayButton extends StatefulWidget {
   final String amount;
   final double bCoinsSavings;
   final int coinsToUse;
-  final Map<String, String> shippingAddress;
-  final String addressLabel;
+  final ShipAddress? address;
   final bool enabled;
 
   const _PayButton({
     required this.amount,
     required this.bCoinsSavings,
     required this.coinsToUse,
-    required this.shippingAddress,
-    required this.addressLabel,
+    required this.address,
     this.enabled = true,
   });
 
@@ -772,53 +767,165 @@ class _PayButton extends StatefulWidget {
   State<_PayButton> createState() => _PayButtonState();
 }
 
-class _PayButtonState extends State<_PayButton> {
-  bool _submitting = false;
+/// Product checkout straight to Razorpay: validates address and bCoins,
+/// prepares the server cart, `POST /api/orders/checkout`, opens Razorpay for
+/// the remainder, verifies the payment and replaces the current route with
+/// [VisitorProductPurchaseSuccessPage]. Coins-only totals skip the gateway.
+class ProductCheckoutRunner {
   final RazorpayCheckoutService _razorpay = RazorpayCheckoutService();
 
-  @override
-  void dispose() {
-    _razorpay.dispose();
-    super.dispose();
-  }
+  void dispose() => _razorpay.dispose();
 
-  StoreMockOrder _orderFrom(
-    Map<String, dynamic> response,
-    List<StoreMockCartLine> productLines,
-  ) {
-    final serverOrder = response['order'];
-    final serverMap =
-        serverOrder is Map ? Map<String, dynamic>.from(serverOrder) : response;
-    final serverId =
-        (serverMap['id'] ?? serverMap['_id'] ?? serverMap['order_id'])
-            ?.toString();
-    return StoreMockOrder(
-      id: (serverId == null || serverId.isEmpty)
-          ? 'BS${DateTime.now().millisecondsSinceEpoch}'
-          : serverId,
-      customerName: 'You',
-      avatarColor: const Color(0xFFE5F5F3),
-      status: StoreMockOrderStatus.newOrder,
-      lines: productLines,
-      paidAmount: _amountValue(widget.amount).toDouble(),
-      bCoinsSavings: widget.bCoinsSavings,
-      address: widget.addressLabel,
-    );
-  }
+  /// [onBusy] reports the in-flight state so the caller can show a spinner.
+  /// [replaceRoute] pushes the success page with pushReplacement (true, used
+  /// by the standalone payment page) or a plain push (false, from the cart).
+  Future<void> run(
+    BuildContext context, {
+    required String amount,
+    required double bCoinsSavings,
+    required int coinsToUse,
+    required ShipAddress? address,
+    required void Function(bool busy) onBusy,
+    bool replaceRoute = true,
+  }) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    void toast(String m, {Duration d = const Duration(seconds: 4)}) =>
+        messenger.showSnackBar(SnackBar(content: Text(m), duration: d));
 
-  void _goSuccess(StoreMockOrder order, String methodLabel) {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
+    if (StoreMockState.instance.cartLines.isEmpty) {
+      navigator.maybePop();
+      return;
+    }
+    final shipping = address?.toShippingJson() ?? const <String, String>{};
+    final addressLabel = address == null
+        ? 'Add a delivery address'
+        : '${address.name}\n${address.summaryLine}\nIndia';
+    final addressError = _validateShippingAddress(shipping);
+    if (addressError != null) {
+      toast(addressError);
+      return;
+    }
+    final total = _amountValue(amount);
+    StoreMockOrder orderFrom(
+      Map<String, dynamic> response,
+      List<StoreMockCartLine> productLines,
+    ) {
+      final serverOrder = response['order'];
+      final serverMap = serverOrder is Map
+          ? Map<String, dynamic>.from(serverOrder)
+          : response;
+      final serverId =
+          (serverMap['id'] ?? serverMap['_id'] ?? serverMap['order_id'])
+              ?.toString();
+      return StoreMockOrder(
+        id: (serverId == null || serverId.isEmpty)
+            ? 'BS${DateTime.now().millisecondsSinceEpoch}'
+            : serverId,
+        customerName: 'You',
+        avatarColor: const Color(0xFFE5F5F3),
+        status: StoreMockOrderStatus.newOrder,
+        lines: productLines,
+        paidAmount: total.toDouble(),
+        bCoinsSavings: bCoinsSavings,
+        address: addressLabel,
+      );
+    }
+
+    void goSuccess(StoreMockOrder order, String methodLabel) {
+      final route = MaterialPageRoute<void>(
         builder: (_) => VisitorProductPurchaseSuccessPage(
-          amount: widget.amount,
+          amount: amount,
           order: order,
           paymentMethodLabel: methodLabel,
         ),
-      ),
-    );
+      );
+      if (replaceRoute) {
+        navigator.pushReplacement(route);
+      } else {
+        navigator.push(route);
+      }
+    }
+
+    onBusy(true);
+    var handedToGateway = false;
+    try {
+      final balance = await WalletService().getCoinBalance();
+      if (balance < coinsToUse) {
+        toast('Your bCoin balance changed. You have $balance bCoins but '
+            'selected $coinsToUse. Adjust the coins and try again.');
+        return;
+      }
+      // Services have no cart per spec: only products go through
+      // POST /api/orders/checkout. This also refreshes the server cart so
+      // optimistic local items cannot drift into a backend "cart is empty"
+      // checkout error.
+      final productLines =
+          await StoreMockState.instance.prepareProductCheckout();
+      final coins = coinsToUse.clamp(0, total);
+      // Creates the backend order first (stays pending until verified).
+      final response = await StoreMockState.instance.checkoutWithCoins(
+        shippingAddress: shipping,
+        coinsToUse: coins,
+        cartPrepared: true,
+      );
+      final order = orderFrom(response, productLines);
+      if (coins >= total) {
+        StoreMockState.instance.completeCoinsOnlyCheckout();
+        goSuccess(order, 'bCoins');
+        return;
+      }
+      final rp = RazorpayCheckoutService.razorpayOf(
+        response,
+        fallbackTotal: total.toDouble(),
+      );
+      if (rp == null) {
+        toast(
+          'Razorpay checkout is unavailable — the server did not return a '
+          'Razorpay order. Ask the backend team to verify RAZORPAY_KEY_ID / '
+          'RAZORPAY_SECRET are set.',
+        );
+        return;
+      }
+      handedToGateway = true;
+      _razorpay.open(
+        keyId: rp.keyId,
+        orderId: rp.orderId,
+        amountPaise: rp.amountPaise,
+        description: 'B-Smart order ${order.id}',
+        onSuccess: (success) async {
+          try {
+            await StoreMockState.instance.verifyOrderPayment(
+              orderId: order.id,
+              razorpayOrderId: success.orderId,
+              razorpayPaymentId: success.paymentId,
+              razorpaySignature: success.signature,
+            );
+            goSuccess(order, coins == 0 ? 'Razorpay' : 'bCoins + Razorpay');
+          } catch (e) {
+            toast('Payment verification failed: $e');
+          } finally {
+            onBusy(false);
+          }
+        },
+        onFailure: (failure) {
+          onBusy(false);
+          toast(
+            failure.dismissed
+                ? 'Payment cancelled. Order ${order.id} is pending — retry from tracking.'
+                : 'Razorpay: ${failure.message} Order ${order.id} stays pending.',
+            d: const Duration(seconds: 6),
+          );
+        },
+      );
+    } catch (e) {
+      toast(_checkoutErrorMessage(e, coinsToUse, amount));
+    } finally {
+      if (!handedToGateway) onBusy(false);
+    }
   }
 
-  String? _validateShippingAddress(Map<String, String> address) {
+  static String? _validateShippingAddress(Map<String, String> address) {
     const labels = {
       'name': 'name',
       'phone': 'phone number',
@@ -835,20 +942,14 @@ class _PayButtonState extends State<_PayButton> {
     return null;
   }
 
-  Future<String?> _validateCoinBalance() async {
-    final balance = await WalletService().getCoinBalance();
-    if (balance >= widget.coinsToUse) return null;
-    return 'Your bCoin balance changed. You have $balance bCoins but selected ${widget.coinsToUse}. Adjust the slider and try again.';
-  }
-
-  String _checkoutErrorMessage(Object error) {
+  static String _checkoutErrorMessage(
+      Object error, int coinsToUse, String amount) {
     if (error is StoreCheckoutException) return error.message;
     if (error is ApiException) {
       final message = error.message.trim();
-      if (error.statusCode == 400 &&
-          widget.coinsToUse < _amountValue(widget.amount) &&
-          _amountValue(widget.amount) > 1000000) {
-        return 'This order total is very high (${widget.amount}) and the payment gateway rejected it. Please reduce quantity or split the order.';
+      final total = _amountValue(amount);
+      if (error.statusCode == 400 && coinsToUse < total && total > 1000000) {
+        return 'This order total is very high ($amount) and the payment gateway rejected it. Please reduce quantity or split the order.';
       }
       if (message.isNotEmpty && message.toLowerCase() != 'bad request') {
         return message;
@@ -860,77 +961,16 @@ class _PayButtonState extends State<_PayButton> {
     }
     return error.toString();
   }
+}
 
-  Future<void> _payWithRazorpay(
-    List<StoreMockCartLine> productLines,
-    Map<String, String> address,
-    int coinsToUse,
-  ) async {
-    // Creates the backend order first (stays pending until verified).
-    final response = await StoreMockState.instance.checkoutWithCoins(
-      shippingAddress: address,
-      coinsToUse: coinsToUse,
-      cartPrepared: true,
-    );
-    if (!mounted) return;
-    final order = _orderFrom(response, productLines);
-    final razorpay = RazorpayCheckoutService.razorpayOf(
-      response,
-      fallbackTotal: _amountValue(widget.amount).toDouble(),
-    );
-    if (razorpay == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Razorpay checkout is unavailable — the server did not return a '
-            'Razorpay order. Pay with wallet, or ask the backend team to '
-            'verify RAZORPAY_KEY_ID / RAZORPAY_SECRET are set.',
-          ),
-        ),
-      );
-      if (mounted) setState(() => _submitting = false);
-      return;
-    }
-    _razorpay.open(
-      keyId: razorpay.keyId,
-      orderId: razorpay.orderId,
-      amountPaise: razorpay.amountPaise,
-      description: 'B-Smart order ${order.id}',
-      onSuccess: (success) async {
-        try {
-          await StoreMockState.instance.verifyOrderPayment(
-            orderId: order.id,
-            razorpayOrderId: success.orderId,
-            razorpayPaymentId: success.paymentId,
-            razorpaySignature: success.signature,
-          );
-          if (!mounted) return;
-          _goSuccess(order, coinsToUse == 0 ? 'Razorpay' : 'bCoins + Razorpay');
-        } catch (e) {
-          if (!mounted) return;
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Payment verification failed: $e')),
-          );
-        } finally {
-          if (mounted) setState(() => _submitting = false);
-        }
-      },
-      onFailure: (failure) {
-        if (!mounted) return;
-        setState(() => _submitting = false);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              failure.dismissed
-                  ? 'Payment cancelled. Order ${order.id} is pending — retry from tracking.'
-                  : 'Razorpay: ${failure.message} Order ${order.id} stays pending.',
-            ),
-            duration: const Duration(seconds: 6),
-          ),
-        );
-      },
-    );
+class _PayButtonState extends State<_PayButton> {
+  bool _submitting = false;
+  final ProductCheckoutRunner _checkout = ProductCheckoutRunner();
+
+  @override
+  void dispose() {
+    _checkout.dispose();
+    super.dispose();
   }
 
   @override
@@ -990,66 +1030,16 @@ class _PayButtonState extends State<_PayButton> {
             child: FilledButton.icon(
               onPressed: !ready
                   ? null
-                  : () async {
-                      if (StoreMockState.instance.cartLines.isEmpty) {
-                        Navigator.of(context).maybePop();
-                        return;
-                      }
-                      final address = widget.shippingAddress;
-                      final addressError = _validateShippingAddress(address);
-                      if (addressError != null) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(addressError)),
-                        );
-                        return;
-                      }
-                      setState(() => _submitting = true);
-                      try {
-                        final walletError = await _validateCoinBalance();
-                        if (walletError != null) {
-                          if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text(walletError)),
-                          );
-                          return;
-                        }
-                        // Services have no cart per spec: only products go through
-                        // POST /api/orders/checkout. This also refreshes the
-                        // server cart so optimistic local items cannot drift into
-                        // a backend "cart is empty" checkout error.
-                        final productLines = await StoreMockState.instance
-                            .prepareProductCheckout();
-                        final total = _amountValue(widget.amount);
-                        final coinsToUse = widget.coinsToUse.clamp(0, total);
-                        if (coinsToUse < total) {
-                          await _payWithRazorpay(
-                            productLines,
-                            address,
-                            coinsToUse,
-                          );
-                          return;
-                        }
-                        final response =
-                            await StoreMockState.instance.checkoutWithCoins(
-                          shippingAddress: address,
-                          coinsToUse: coinsToUse,
-                          cartPrepared: true,
-                        );
-                        if (!context.mounted) return;
-                        StoreMockState.instance.completeCoinsOnlyCheckout();
-                        _goSuccess(
-                          _orderFrom(response, productLines),
-                          'bCoins',
-                        );
-                      } catch (e) {
-                        if (!context.mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text(_checkoutErrorMessage(e))),
-                        );
-                      } finally {
-                        if (mounted) setState(() => _submitting = false);
-                      }
-                    },
+                  : () => _checkout.run(
+                        context,
+                        amount: widget.amount,
+                        bCoinsSavings: widget.bCoinsSavings,
+                        coinsToUse: widget.coinsToUse,
+                        address: widget.address,
+                        onBusy: (busy) {
+                          if (mounted) setState(() => _submitting = busy);
+                        },
+                      ),
               icon: _submitting
                   ? const SizedBox(
                       width: 18,
@@ -1247,7 +1237,7 @@ class VisitorProductPurchaseSuccessPage extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text('View Order details',
-                          style: GoogleFonts.notoSans(
+                          style: mkFont(
                               fontSize: 16, fontWeight: FontWeight.w500)),
                       const SizedBox(width: 6),
                       const Icon(LucideIcons.chevronRight, size: 20),

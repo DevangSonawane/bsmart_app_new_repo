@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'marketplace_figma_home.dart';
 import 'store_shared_widgets.dart';
+import 'marketplace_font.dart';
 
 abstract final class MkDetail {
   static const pageBg = Color(0xFFF1F5F5);
@@ -118,7 +119,7 @@ class MkPillTag extends StatelessWidget {
         ),
         child: Text(
           label,
-          style: GoogleFonts.notoSans(
+          style: mkFont(
             fontSize: 12,
             fontWeight: FontWeight.w500,
             color: foreground,
@@ -150,7 +151,7 @@ class MkHighlightChip extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.notoSans(fontSize: 12, color: MkDetail.text2),
+                style: mkFont(fontSize: 12, color: MkDetail.text2),
               ),
             ),
           ],
@@ -180,7 +181,7 @@ class MkInfoBadge extends StatelessWidget {
             const SizedBox(width: 9),
             Text(
               label,
-              style: GoogleFonts.notoSans(
+              style: mkFont(
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
                 color: MkDetail.text2,
@@ -304,7 +305,7 @@ class MkAddressRow extends StatelessWidget {
                       : label!,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.notoSans(fontSize: 14, color: MkColors.ink),
+                  style: mkFont(fontSize: 14, color: MkColors.ink),
                 ),
               ),
               const Icon(LucideIcons.chevronDown,
@@ -351,7 +352,7 @@ class MkQuantityBox extends StatelessWidget {
       child: Row(
         children: [
           Text('Quantity',
-              style: GoogleFonts.notoSans(
+              style: mkFont(
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
                   color: MkColors.ink)),
@@ -367,7 +368,7 @@ class MkQuantityBox extends StatelessWidget {
               children: [
                 step(LucideIcons.minus, onMinus),
                 Text('$quantity',
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                         fontSize: 16,
                         fontWeight: FontWeight.w500,
                         color: MkColors.ink)),
@@ -377,7 +378,7 @@ class MkQuantityBox extends StatelessWidget {
           ),
           const Spacer(),
           Text(total,
-              style: GoogleFonts.notoSans(
+              style: mkFont(
                   fontSize: 16,
                   fontWeight: FontWeight.w600,
                   color: MkDetail.text2)),
@@ -434,7 +435,7 @@ class MkUnderlineTabs extends StatelessWidget {
                     ),
                     child: Text(
                       labels[i],
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                         fontSize: 14,
                         fontWeight:
                             i == selected ? FontWeight.w500 : FontWeight.w400,
@@ -489,7 +490,7 @@ class _MkAccordionState extends State<MkAccordion> {
                   Expanded(
                     child: Text(
                       e.title,
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: MkColors.ink,
@@ -518,7 +519,7 @@ class _MkAccordionState extends State<MkAccordion> {
                       children: [
                         if (e.body != null)
                           Text(e.body!,
-                              style: GoogleFonts.notoSans(
+                              style: mkFont(
                                   fontSize: 14,
                                   color: MkDetail.text2,
                                   height: 1.45)),
@@ -531,12 +532,12 @@ class _MkAccordionState extends State<MkAccordion> {
                                 SizedBox(
                                   width: 165,
                                   child: Text(r.key,
-                                      style: GoogleFonts.notoSans(
+                                      style: mkFont(
                                           fontSize: 14, color: MkDetail.text2)),
                                 ),
                                 Expanded(
                                   child: Text(r.value,
-                                      style: GoogleFonts.notoSans(
+                                      style: mkFont(
                                           fontSize: 14, color: MkColors.ink)),
                                 ),
                               ],
@@ -601,7 +602,7 @@ class _MkReadMoreTextState extends State<MkReadMoreText> {
   @override
   Widget build(BuildContext context) {
     final style =
-        GoogleFonts.notoSans(fontSize: 14, color: MkDetail.text2, height: 1.43);
+        mkFont(fontSize: 14, color: MkDetail.text2, height: 1.43);
     return LayoutBuilder(builder: (context, c) {
       final tp = TextPainter(
         text: TextSpan(text: widget.text, style: style),
@@ -629,7 +630,7 @@ class _MkReadMoreTextState extends State<MkReadMoreText> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(_expanded ? 'Read less' : 'Read more',
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 16, fontWeight: FontWeight.w500)),
                   const SizedBox(width: 6),
                   Icon(_expanded
@@ -766,13 +767,13 @@ class MkRatingsSummary extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('Ratings & Reviews',
-            style: GoogleFonts.notoSans(
+            style: mkFont(
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
                 color: MkColors.ink)),
         const SizedBox(height: 4),
         Text('Verified customer ratings and feedback for this product.',
-            style: GoogleFonts.notoSans(fontSize: 12, color: MkDetail.text2)),
+            style: mkFont(fontSize: 12, color: MkDetail.text2)),
         const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
@@ -783,7 +784,7 @@ class MkRatingsSummary extends StatelessWidget {
           child: Row(
             children: [
               Text(rating.toStringAsFixed(1),
-                  style: GoogleFonts.notoSans(
+                  style: mkFont(
                       fontSize: 52,
                       fontWeight: FontWeight.w700,
                       color: MkColors.ink)),
@@ -794,7 +795,7 @@ class MkRatingsSummary extends StatelessWidget {
                   MkStars(rating: rating, size: 22),
                   const SizedBox(height: 4),
                   Text('($reviewsCount Reviews)',
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 14, color: MkDetail.text2)),
                 ],
               ),
@@ -811,7 +812,7 @@ class MkRatingsSummary extends StatelessWidget {
                   SizedBox(
                     width: 12,
                     child: Text('$star',
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 14, color: MkColors.ink)),
                   ),
                   const Icon(Icons.star_rounded,
@@ -833,7 +834,7 @@ class MkRatingsSummary extends StatelessWidget {
                     width: 36,
                     child: Text('${((breakdown[star] ?? 0) * 100).round()}%',
                         textAlign: TextAlign.right,
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 14, color: MkDetail.text2)),
                   ),
                 ],
@@ -896,7 +897,7 @@ class MkReviewCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(review.name,
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 18,
                             fontWeight: FontWeight.w600,
                             color: MkColors.ink)),
@@ -904,7 +905,7 @@ class MkReviewCard extends StatelessWidget {
                       Text(review.subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.notoSans(
+                          style: mkFont(
                               fontSize: 12, color: MkColors.ink)),
                   ],
                 ),
@@ -915,13 +916,13 @@ class MkReviewCard extends StatelessWidget {
                   Text.rich(TextSpan(children: [
                     TextSpan(
                         text: review.rating.toStringAsFixed(1),
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                             color: MkColors.ink)),
                     TextSpan(
                         text: '/5',
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 16, color: MkDetail.grey)),
                   ])),
                   MkStars(rating: review.rating, size: 18),
@@ -944,7 +945,7 @@ class MkReviewCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(t,
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 12, color: MkDetail.text2)),
                   ),
               ],
@@ -953,7 +954,7 @@ class MkReviewCard extends StatelessWidget {
           if (review.text.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text(review.text,
-                style: GoogleFonts.notoSans(
+                style: mkFont(
                     fontSize: 14, color: MkDetail.text2, height: 1.43)),
           ],
           if (review.photos.isNotEmpty) ...[
@@ -1030,7 +1031,7 @@ class _MkReviewsSectionState extends State<MkReviewsSection> {
               ),
             ),
             child: Text(label,
-                style: GoogleFonts.notoSans(fontSize: 14, color: MkColors.ink)),
+                style: mkFont(fontSize: 14, color: MkColors.ink)),
           ),
         );
     return Column(
@@ -1076,7 +1077,7 @@ class _MkReviewsSectionState extends State<MkReviewsSection> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text('Read all reviews',
-                        style: GoogleFonts.notoSans(
+                        style: mkFont(
                             fontSize: 16, fontWeight: FontWeight.w500)),
                     const SizedBox(width: 6),
                     const Icon(LucideIcons.chevronRight, size: 20),
@@ -1120,7 +1121,7 @@ class MkFaqSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text('Frequently Asked questions',
-            style: GoogleFonts.notoSans(
+            style: mkFont(
                 fontSize: 20,
                 fontWeight: FontWeight.w600,
                 color: MkColors.ink)),

@@ -6,7 +6,6 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -27,6 +26,7 @@ import 'store_wishlist.dart';
 import 'visitor_product_payment_page.dart';
 import 'visitor_service_booking_flow_page.dart';
 import 'visitor_service_detail_page.dart';
+import 'shared/marketplace_font.dart';
 
 class VisitorStoreCartPage extends StatefulWidget {
   final String? ownerUserId;
@@ -58,6 +58,7 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
   int _coins = 0;
   bool _paying = false;
   final _razorpay = RazorpayCheckoutService();
+  final _productCheckout = ProductCheckoutRunner();
 
   static String _lineKey(StoreMockCartLine line) =>
       '${line.item.id}|${line.variantLabel}|${line.schedule}';
@@ -76,6 +77,7 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
     StoreMockState.instance.removeListener(_changed);
     ServiceCartState.instance.removeListener(_changed);
     _razorpay.dispose();
+    _productCheckout.dispose();
     super.dispose();
   }
 
@@ -256,15 +258,20 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
     if (_paying) return;
     final products = _selectedProducts;
     if (products.isNotEmpty) {
-      // Products go through the existing payment page; coins apply there
-      // first (capped to the product amount).
+      // Products go straight to Razorpay (no intermediate payment page);
+      // coins apply to products first, capped to the product amount.
       final coins = math.min(_coinsApplied, _productsTotal.floor());
-      await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => VisitorProductPaymentPage(
-          amount: formatStoreMoney(_productsTotal - coins, decimals: 2),
-          bCoinsSavings: coins.toDouble(),
-        ),
-      ));
+      await _productCheckout.run(
+        context,
+        amount: formatStoreMoney(_productsTotal - coins, decimals: 2),
+        bCoinsSavings: coins.toDouble(),
+        coinsToUse: coins,
+        address: StoreAddressBook.instance.selected,
+        replaceRoute: false,
+        onBusy: (busy) {
+          if (mounted) setState(() => _paying = busy);
+        },
+      );
       return;
     }
     await _checkoutServices();
@@ -513,7 +520,7 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
                           decoration: TextDecoration.underline),
                     ),
                   ]),
-                  style: GoogleFonts.notoSans(
+                  style: mkFont(
                       fontSize: 14, color: MkDetail.text2, height: 1.55),
                 ),
               ),
@@ -523,7 +530,7 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
                   child: Text(
                     'Products are paid first; your selected services stay in the cart to book next.',
                     style:
-                        GoogleFonts.notoSans(fontSize: 12, color: MkDetail.grey),
+                        mkFont(fontSize: 12, color: MkDetail.grey),
                   ),
                 ),
               const SizedBox(height: 24),
@@ -1094,7 +1101,7 @@ class _BillSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final green =
-        GoogleFonts.notoSans(fontSize: 14, color: const Color(0xFF128A3E));
+        mkFont(fontSize: 14, color: const Color(0xFF128A3E));
     Widget row(String label, String value, {TextStyle? style}) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(
@@ -1102,7 +1109,7 @@ class _BillSummary extends StatelessWidget {
               Expanded(
                 child: Text(label,
                     style: style ??
-                        GoogleFonts.notoSans(
+                        mkFont(
                             fontSize: 16,
                             color: MkDetail.text2,
                             decoration: TextDecoration.underline,
@@ -1110,7 +1117,7 @@ class _BillSummary extends StatelessWidget {
               ),
               Text(value,
                   style: style ??
-                      GoogleFonts.notoSans(
+                      mkFont(
                           fontSize: 14,
                           fontWeight: FontWeight.w500,
                           color: MkColors.ink)),
@@ -1123,7 +1130,7 @@ class _BillSummary extends StatelessWidget {
             Icon(icon, size: 20, color: MkColors.ink),
             const SizedBox(width: 6),
             Text(text,
-                style: GoogleFonts.notoSans(
+                style: mkFont(
                     fontSize: 14,
                     fontWeight: FontWeight.w500,
                     color: MkColors.ink)),
@@ -1156,7 +1163,7 @@ class _BillSummary extends StatelessWidget {
                 formatStoreMoney(
                     products.fold<double>(0, (a, l) => a + l.total) +
                         services.fold<double>(0, (a, l) => a + l.total)),
-                style: GoogleFonts.notoSans(fontSize: 14, color: MkColors.ink)),
+                style: mkFont(fontSize: 14, color: MkColors.ink)),
           if (itemsDiscount > 0)
             row('Items Discount', '-${formatStoreMoney(itemsDiscount)}',
                 style: green),
@@ -1195,13 +1202,13 @@ class _BillSummary extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text('Amount to Pay',
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           color: MkColors.ink)),
                 ),
                 Text(formatStoreMoney(amountToPay),
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                         fontSize: 20,
                         fontWeight: FontWeight.w600,
                         color: MkColors.brand)),
@@ -1246,12 +1253,12 @@ class _ProceedBar extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('$count Item${count == 1 ? '' : 's'} Selected',
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           color: MkDetail.grey)),
                   Text(amount,
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 18,
                           fontWeight: FontWeight.w500,
                           color: MkColors.ink)),
@@ -1430,7 +1437,7 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                             child: TextField(
                               controller: _coupon,
                               textAlign: TextAlign.start,
-                              style: GoogleFonts.notoSans(
+                              style: mkFont(
                                   fontSize: 16, color: MkColors.ink),
                               decoration: InputDecoration(
                                 isDense: true,
@@ -1440,7 +1447,7 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
                                 hintText: 'Enter coupon code',
-                                hintStyle: GoogleFonts.notoSans(
+                                hintStyle: mkFont(
                                     fontSize: 16, color: MkDetail.grey),
                               ),
                             ),
@@ -1456,7 +1463,7 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                               foregroundColor: MkColors.brand,
                             ),
                             child: Text('Apply',
-                                style: GoogleFonts.notoSans(
+                                style: mkFont(
                                     fontSize: 16, fontWeight: FontWeight.w500)),
                           ),
                         ],
@@ -1489,7 +1496,7 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                                     snap.hasData
                                         ? '$balance Available'
                                         : 'Loading…',
-                                    style: GoogleFonts.notoSans(fontSize: 14)),
+                                    style: mkFont(fontSize: 14)),
                               ),
                             ],
                           ),
@@ -1522,7 +1529,7 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                                   border: Border.all(color: MkDetail.grey),
                                 ),
                                 child: Text('$coins',
-                                    style: GoogleFonts.notoSans(fontSize: 14)),
+                                    style: mkFont(fontSize: 14)),
                               ),
                             ],
                           ),
@@ -1551,14 +1558,14 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('You saved',
-                              style: GoogleFonts.notoSans(
+                              style: mkFont(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
                                   color: MkDetail.grey)),
                           Text(
                               formatStoreMoney(
                                   widget.itemsDiscount + coins.toDouble()),
-                              style: GoogleFonts.notoSans(
+                              style: mkFont(
                                   fontSize: 18, fontWeight: FontWeight.w500)),
                         ],
                       ),
@@ -1845,7 +1852,7 @@ class _CheckoutLocationPage extends StatelessWidget {
                                 color: MkColors.brand,
                                 decoration: TextDecoration.underline)),
                       ]),
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 14, color: MkDetail.text2, height: 1.55),
                     ),
                   ],
@@ -1870,12 +1877,12 @@ class _CheckoutLocationPage extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Total',
-                              style: GoogleFonts.notoSans(
+                              style: mkFont(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
                                   color: MkDetail.grey)),
                           Text(formatStoreMoney(amountToPay),
-                              style: GoogleFonts.notoSans(
+                              style: mkFont(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w500,
                                   color: MkColors.ink)),
@@ -1982,7 +1989,7 @@ class _CheckoutSteps extends StatelessWidget {
               child: done
                   ? const Icon(LucideIcons.check, size: 18, color: Colors.white)
                   : Text('${i + 1}',
-                      style: GoogleFonts.notoSans(
+                      style: mkFont(
                           fontSize: 16,
                           fontWeight: FontWeight.w500,
                           color: active ? Colors.white : MkColors.ink)),
@@ -1990,7 +1997,7 @@ class _CheckoutSteps extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(labels[i],
-              style: GoogleFonts.notoSans(
+              style: mkFont(
                   fontSize: 14,
                   color: done ? const Color(0xFF128A3E) : MkColors.ink)),
         ],

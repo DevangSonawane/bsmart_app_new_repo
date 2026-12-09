@@ -10,6 +10,7 @@ import '../store_models.dart';
 import 'marketplace_figma_home.dart';
 import 'marketplace_people_section.dart';
 import 'store_shared_widgets.dart';
+import 'marketplace_font.dart';
 
 const _asset = 'assets/store/marketplace/home';
 
@@ -134,7 +135,7 @@ const mkServicePanels = <MkCategoryPanel>[
   ),
 ];
 
-TextStyle _heading() => GoogleFonts.notoSans(
+TextStyle _heading() => mkFont(
       fontSize: 20,
       fontWeight: FontWeight.w600,
       color: MkColors.ink,
@@ -148,7 +149,7 @@ Widget _seeAll(VoidCallback onTap) => GestureDetector(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Text(
           'See All',
-          style: GoogleFonts.notoSans(
+          style: mkFont(
             fontSize: 14,
             fontWeight: FontWeight.w600,
             color: const Color(0xFFFA3F5E),
@@ -195,80 +196,99 @@ class MkCategoryPanelRow extends StatelessWidget {
               ),
             ),
             clipBehavior: Clip.antiAlias,
-            child: Stack(
-              children: [
-                Positioned(
-                  left: panel.artLeft,
-                  bottom: 0,
-                  width: panel.artWidth,
-                  height: panel.artHeight,
-                  child: Image.asset('$_asset/${panel.art}.webp',
-                      fit: BoxFit.cover, alignment: Alignment.bottomCenter),
-                ),
-                Positioned(
-                  left: 16,
-                  top: 16,
-                  width: 129,
-                  child: Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          'Up to 40% OFF on',
-                          style: GoogleFonts.notoSans(
-                              fontSize: 12, color: const Color(0xFF272B36)),
-                        ),
-                      ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          panel.title,
-                          style: GoogleFonts.oleoScript(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w700,
-                            color: panel.titleColor,
-                            height: 1.15,
+            // The art and the offer copy are the first item of the
+            // horizontal list, so they scroll away together with the cards
+            // instead of the cards sliding over the person.
+            child: LayoutBuilder(builder: (context, c) {
+              // Card width and lead scale with the panel (370pt in Figma)
+              // so the first card stays fully visible on narrow phones.
+              final k = (c.maxWidth / 370).clamp(0.85, 1.2);
+              final lead = 161 * k - 16;
+              return ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.only(right: 16),
+                itemCount: items.length + 1,
+                separatorBuilder: (_, __) => const SizedBox(width: 16),
+                itemBuilder: (context, i) {
+                  if (i == 0) {
+                    return SizedBox(
+                      width: lead,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            left: panel.artLeft,
+                            bottom: 0,
+                            width: panel.artWidth,
+                            height: panel.artHeight,
+                            child: Image.asset('$_asset/${panel.art}.webp',
+                                fit: BoxFit.cover,
+                                alignment: Alignment.bottomCenter),
                           ),
-                        ),
-                      ),
-                      Text(
-                        panel.kind,
-                        style: GoogleFonts.notoSans(
-                            fontSize: 14, color: MkColors.ink),
-                      ),
-                    ],
-                  ),
-                ),
-                // Leading 145pt gap keeps the first card clear of the art;
-                // cards slide over it as the row scrolls.
-                Positioned.fill(
-                  // Card width and inset scale with the panel (370pt in
-                  // Figma) so the first card stays fully visible on narrow
-                  // phones.
-                  child: LayoutBuilder(builder: (context, c) {
-                    final k = (c.maxWidth / 370).clamp(0.85, 1.2);
-                    return ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      padding: EdgeInsets.fromLTRB(161 * k, 16, 16, 16),
-                      itemCount: items.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 16),
-                      itemBuilder: (context, i) => SizedBox(
-                        width: 177 * k,
-                        child: MkCompactProductCard(item: items[i]),
+                          Positioned(
+                            left: 16,
+                            top: 16,
+                            width: 129,
+                            child: _PanelOffer(panel: panel),
+                          ),
+                        ],
                       ),
                     );
-                  }),
-                ),
-              ],
-            ),
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    child: SizedBox(
+                      width: 177 * k,
+                      child: MkCompactProductCard(item: items[i - 1]),
+                    ),
+                  );
+                },
+              );
+            }),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _PanelOffer extends StatelessWidget {
+  final MkCategoryPanel panel;
+  const _PanelOffer({required this.panel});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            'Up to 40% OFF on',
+            style: mkFont(
+                fontSize: 12, color: const Color(0xFF272B36)),
+          ),
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            panel.title,
+            style: GoogleFonts.oleoScript(
+              fontSize: 28,
+              fontWeight: FontWeight.w700,
+              color: panel.titleColor,
+              height: 1.15,
+            ),
+          ),
+        ),
+        Text(
+          panel.kind,
+          style: mkFont(fontSize: 14, color: MkColors.ink),
+        ),
+      ],
     );
   }
 }
@@ -429,7 +449,7 @@ class _StoryTile extends StatelessWidget {
                   ),
                   child: Text(
                     '${mkCompactCount(reel.views)} Views',
-                    style: GoogleFonts.notoSans(
+                    style: mkFont(
                       fontSize: 8,
                       fontWeight: FontWeight.w500,
                       color: Colors.white,

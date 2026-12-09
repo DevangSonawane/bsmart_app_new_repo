@@ -20,6 +20,7 @@ class MarketplaceBottomNav extends StatelessWidget {
   static const Color inactive = Color(0xFF555964);
   static const double barHeight = 75;
   static const double _buttonRise = 13;
+  static const double _notchGap = 103;
 
   final List<MarketplaceNavEntry> items;
   final int selectedIndex;
@@ -57,26 +58,30 @@ class MarketplaceBottomNav extends StatelessWidget {
             bottom: 0,
             child: CustomPaint(painter: _NotchBarPainter()),
           ),
+          // Figma: tabs in two groups (16pt from the edges) with a 103pt
+          // gap for the notch. Each tab takes an equal share of its side, so
+          // on phones narrower than 402pt the tabs never slide into the curve.
           Positioned(
             left: 16,
             right: 16,
             top: _buttonRise,
             height: barHeight,
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(children: [
-                  for (var i = 0; i < left.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 4),
-                    tab(i),
-                  ],
-                ]),
-                Row(children: [
-                  for (var i = 0; i < right.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 4),
-                    tab(centerIndex + 1 + i),
-                  ],
-                ]),
+                Expanded(
+                  child: Row(children: [
+                    for (var i = 0; i < left.length; i++)
+                      Expanded(child: tab(i)),
+                  ]),
+                ),
+                if (centerIndex >= 0) const SizedBox(width: _notchGap),
+                Expanded(
+                  child: Row(children: [
+                    for (var i = 0; i < right.length; i++)
+                      Expanded(child: tab(centerIndex + 1 + i)),
+                  ]),
+                ),
               ],
             ),
           ),
@@ -116,12 +121,14 @@ class _NavTab extends StatelessWidget {
       child: InkResponse(
         onTap: selected ? null : onTap,
         radius: 36,
+        // Figma "navigation/menu": 64pt tall, 10pt padding, 24pt icon,
+        // 4pt gap, Roboto 14 label; top-aligned in the 75pt bar.
         child: SizedBox(
-          width: 65,
-          height: MarketplaceBottomNav.barHeight,
+          height: 64,
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.start,
             children: [
+              const SizedBox(height: 10),
               SvgPicture.asset(
                 entry.svgAsset!,
                 width: 24,
@@ -129,13 +136,17 @@ class _NavTab extends StatelessWidget {
                 colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
               ),
               const SizedBox(height: 4),
-              Text(
-                entry.label,
-                maxLines: 1,
-                style: GoogleFonts.roboto(
-                  fontSize: 14,
-                  fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
-                  color: color,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  entry.label,
+                  maxLines: 1,
+                  style: GoogleFonts.roboto(
+                    fontSize: 14,
+                    fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+                    color: color,
+                    height: 16.4 / 14,
+                  ),
                 ),
               ),
             ],

@@ -10,6 +10,7 @@ import '../store_models.dart';
 import '../store_wishlist.dart';
 import 'marketplace_people_section.dart';
 import 'store_shared_widgets.dart';
+import 'marketplace_font.dart';
 
 const String _icons = 'assets/store/marketplace/detail';
 
@@ -20,7 +21,7 @@ TextStyle mkSegoe(double size,
         double? height,
         TextDecoration? decoration,
         TextDecorationStyle? decorationStyle}) =>
-    GoogleFonts.notoSans(
+    mkFont(
       fontSize: size,
       fontWeight: weight,
       color: color,

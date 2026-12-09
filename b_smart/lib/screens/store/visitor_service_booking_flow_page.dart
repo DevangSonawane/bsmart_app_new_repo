@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -24,6 +23,7 @@ import 'store_saved_address_page.dart';
 import 'visitor_store_cart_page.dart';
 import 'service_cart_state.dart';
 import 'service_date_overrides.dart';
+import 'shared/marketplace_font.dart';
 
 class VisitorServiceBookingFlowPage extends StatefulWidget {
   final String? ownerUserId;
@@ -695,7 +695,7 @@ class _VisitorServiceBookingFlowPageState
                               child: Row(
                                 children: [
                                   Text('Add More',
-                                      style: GoogleFonts.notoSans(
+                                      style: mkFont(
                                           fontSize: 16,
                                           fontWeight: FontWeight.w500,
                                           color: MkColors.brand)),
@@ -770,7 +770,7 @@ class _VisitorServiceBookingFlowPageState
                             child: Text(
                               _bookingError ??
                                   'Pick a date and time to book or add this to your cart',
-                              style: GoogleFonts.notoSans(
+                              style: mkFont(
                                   fontSize: 14, color: MkColors.ink),
                             ),
                           ),
@@ -783,12 +783,12 @@ class _VisitorServiceBookingFlowPageState
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text('Total',
-                              style: GoogleFonts.notoSans(
+                              style: mkFont(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w500,
                                   color: MkDetail.grey)),
                           Text(_estimatedTotalLabel,
-                              style: GoogleFonts.notoSans(
+                              style: mkFont(
                                   fontSize: 18,
                                   fontWeight: FontWeight.w500,
                                   color: MkColors.ink)),
