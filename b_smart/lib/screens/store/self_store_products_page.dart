@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -19,6 +18,8 @@ import 'publish/store_publish_ui.dart';
 import 'shared/store_image_editor.dart';
 import 'shared/store_shared_widgets.dart';
 import 'shared/store_money.dart';
+import 'publish/store_variants_editor.dart';
+import 'shared/marketplace_promotions.dart' show mkTagsOf;
 
 const _productsCacheGroup = 'store_my_products';
 
@@ -495,6 +496,16 @@ class _OwnerProductCard extends StatelessWidget {
     );
     String status = _text(raw, const ['status'], fallback: 'active');
     List<Map<String, dynamic>> images = StoreImageEditor.entriesOf(raw);
+    Set<String> tags = {...mkTagsOf(raw)};
+    final rawVariants = raw['variants'];
+    final variantDrafts = <StoreVariantDraft>[
+      if (rawVariants is List)
+        for (final v in rawVariants.whereType<Map>())
+          StoreVariantDraft.fromJson(
+              v.map((k, val) => MapEntry(k.toString(), val))),
+    ];
+    final hadVariants = variantDrafts.isNotEmpty;
+    final restockCtrl = TextEditingController();
     final result = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -570,6 +581,47 @@ class _OwnerProductCard extends StatelessWidget {
                     ],
                     onChanged: (v) => setSheetState(() => status = v ?? status),
                   ),
+                  const SizedBox(height: 10),
+                  // PATCH /influencer-products/:id/stock adds to stock.
+                  TextField(
+                    controller: restockCtrl,
+                    keyboardType: TextInputType.number,
+                    style: _editFieldStyle,
+                    cursorColor: const Color(0xFF078D92),
+                    decoration:
+                        _editDecoration('Restock: add units (optional)'),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('Tags',
+                      style: TextStyle(
+                          color: Color(0xFF060D35),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  StoreTagPicker(
+                    type: 'product',
+                    selected: tags,
+                    onChanged: (next) => setSheetState(() => tags = next),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('Variants',
+                      style: TextStyle(
+                          color: Color(0xFF060D35),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 8),
+                  if (variantDrafts.isEmpty)
+                    PublishAddButton(
+                      label: 'Add variants',
+                      onTap: () => setSheetState(
+                          () => variantDrafts.add(StoreVariantDraft())),
+                    )
+                  else
+                    StoreVariantsEditor(
+                      variants: variantDrafts,
+                      category: _text(raw, const ['category']),
+                      onChanged: () => setSheetState(() {}),
+                    ),
                   const SizedBox(height: 10),
                   StoreImageEditor(
                     initial: images,
@@ -661,6 +713,20 @@ class _OwnerProductCard extends StatelessWidget {
       }
       final price = double.tryParse(priceCtrl.text.trim());
       final stock = int.tryParse(stockCtrl.text.trim());
+      final restock = int.tryParse(restockCtrl.text.trim());
+      String? variantError;
+      final variantsPayload = storeVariantsPayload(
+        variantDrafts,
+        fallbackPrice: price ?? _number(raw, const ['selling_price', 'price']),
+        error: (m) => variantError = m,
+      );
+      if (variantsPayload == null) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(variantError ?? 'Check your variants.')),
+        );
+        return;
+      }
       if (images.isEmpty) {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -674,7 +740,13 @@ class _OwnerProductCard extends StatelessWidget {
         if (stock != null && stock >= 0) 'stock_quantity': stock,
         'status': status,
         'images': images,
+        'tags': tags.toList(),
+        if (hadVariants || variantsPayload.isNotEmpty)
+          'variants': variantsPayload,
       });
+      if (restock != null && restock > 0) {
+        await Phase2StoreApi().restockProduct(productId, restock);
+      }
       await StoreMockState.instance.refreshMarketplace();
       try {
         final currentUserId = await CurrentUser.id;
@@ -925,14 +997,6 @@ class _StoreAddProductFlowScreenState extends State<StoreAddProductFlowScreen> {
   ];
   static const _countries = ['India', 'China', 'USA', 'Other'];
   static const _weightUnits = ['kg', 'g', 'lb', 'oz'];
-  static const _swatches = [
-    '#8B5E3C',
-    '#111111',
-    '#C9A27E',
-    '#E8DCC8',
-    '#E24C4C',
-    '#3B6FE2',
-  ];
   static const _maxImages = 10;
   static const _maxHighlights = 5;
 
@@ -959,7 +1023,10 @@ class _StoreAddProductFlowScreenState extends State<StoreAddProductFlowScreen> {
     TextEditingController(),
     TextEditingController(),
   ];
-  final List<_ProductVariant> _variants = [_ProductVariant()];
+  final List<StoreVariantDraft> _variants = [StoreVariantDraft()];
+
+  /// Admin tag names (optional, any number).
+  Set<String> _tags = {};
   String _category = 'Fashion';
   String _status = 'Active';
   String _weightUnit = 'kg';
@@ -1380,12 +1447,26 @@ class _StoreAddProductFlowScreenState extends State<StoreAddProductFlowScreen> {
           ),
           if (_hasVariants) ...[
             const SizedBox(height: 10),
-            _VariantsEditor(
+            StoreVariantsEditor(
               variants: _variants,
-              swatches: _swatches,
+              category: _category,
               onChanged: () => setState(() {}),
             ),
           ],
+        ],
+      ),
+      const SizedBox(height: 14),
+      PublishSectionCard(
+        title: 'Tags',
+        subtitle: 'Optional · badges like "25% off" or "New"',
+        icon: LucideIcons.tag,
+        accent: PublishStyle.teal,
+        children: [
+          StoreTagPicker(
+            type: 'product',
+            selected: _tags,
+            onChanged: (next) => setState(() => _tags = next),
+          ),
         ],
       ),
     ];
@@ -1699,6 +1780,22 @@ class _StoreAddProductFlowScreenState extends State<StoreAddProductFlowScreen> {
       return;
     }
     if (_publishing) return;
+    // Validate variants before uploading anything.
+    String? variantError;
+    final variantsPayload = _hasVariants
+        ? storeVariantsPayload(
+            _variants,
+            fallbackPrice:
+                double.tryParse(_sellingPriceController.text.trim()) ?? 0,
+            error: (m) => variantError = m,
+          )
+        : const <Map<String, dynamic>>[];
+    if (variantsPayload == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(variantError ?? 'Check your variants.')),
+      );
+      return;
+    }
     setState(() => _publishing = true);
     try {
       final ordered = [
@@ -1733,23 +1830,8 @@ class _StoreAddProductFlowScreenState extends State<StoreAddProductFlowScreen> {
         'seller_sku': _skuController.text.trim(),
         'track_inventory': _trackInventory,
         'status': _apiStatus(status),
-        'variants': (_hasVariants ? _variants : const <_ProductVariant>[])
-            .where((v) =>
-                v.color.trim().isNotEmpty ||
-                v.sizeController.text.trim().isNotEmpty ||
-                v.stockController.text.trim().isNotEmpty ||
-                v.priceController.text.trim().isNotEmpty)
-            .map((v) => {
-                  'color': v.color,
-                  'size': v.sizeController.text.trim().isEmpty
-                      ? 'One Size'
-                      : v.sizeController.text.trim(),
-                  'stock_quantity':
-                      int.tryParse(v.stockController.text.trim()) ?? 0,
-                  'price': double.tryParse(v.priceController.text.trim()) ??
-                      sellingPrice,
-                })
-            .toList(),
+        'variants': variantsPayload,
+        'tags': _tags.toList(),
         'package_weight':
             double.tryParse(_packageWeightController.text.trim()) ?? 0,
         'weight_unit': _weightUnit,
@@ -2075,21 +2157,6 @@ class _RoundOverlayButton extends StatelessWidget {
   }
 }
 
-class _ProductVariant {
-  String color = '#8B5E3C';
-  final TextEditingController sizeController = TextEditingController();
-  final TextEditingController stockController = TextEditingController();
-  final TextEditingController priceController = TextEditingController();
-
-  _ProductVariant();
-
-  void dispose() {
-    sizeController.dispose();
-    stockController.dispose();
-    priceController.dispose();
-  }
-}
-
 class _HighlightsEditor extends StatelessWidget {
   final List<TextEditingController> controllers;
   final int max;
@@ -2166,362 +2233,6 @@ class _HighlightsEditor extends StatelessWidget {
             },
           ),
         ],
-      ],
-    );
-  }
-}
-
-class _VariantsEditor extends StatefulWidget {
-  final List<_ProductVariant> variants;
-  final List<String> swatches;
-  final VoidCallback onChanged;
-
-  const _VariantsEditor({
-    required this.variants,
-    required this.swatches,
-    required this.onChanged,
-  });
-
-  @override
-  State<_VariantsEditor> createState() => _VariantsEditorState();
-}
-
-String _normalizeHex(String raw) {
-  var hex = raw.trim();
-  if (!hex.startsWith('#')) hex = '#$hex';
-  if (RegExp(r'^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$').hasMatch(hex)) {
-    if (hex.length == 4) {
-      hex = '#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}'
-          .toUpperCase();
-    }
-    return hex.toUpperCase();
-  }
-  return '';
-}
-
-Color _parseHex(String hex) {
-  final normalized = _normalizeHex(hex);
-  if (normalized.isEmpty) return const Color(0xFF8B5E3C);
-  return Color(int.parse(normalized.substring(1), radix: 16) + 0xFF000000);
-}
-
-String _colorToHex(Color color) {
-  final r = ((color.r * 255).round()).clamp(0, 255);
-  final g = ((color.g * 255).round()).clamp(0, 255);
-  final b = ((color.b * 255).round()).clamp(0, 255);
-  return '#${r.toRadixString(16).padLeft(2, '0')}'
-          '${g.toRadixString(16).padLeft(2, '0')}'
-          '${b.toRadixString(16).padLeft(2, '0')}'
-      .toUpperCase();
-}
-
-/// Mirrors web `ColorPicker`: the value is any hex string (not a preset),
-/// swatch button opens a picker popover with a full color picker + hex input
-/// + preset swatches.
-class _VariantColorPicker extends StatefulWidget {
-  final String value;
-  final ValueChanged<String> onChange;
-  final List<String> swatches;
-
-  const _VariantColorPicker({
-    required this.value,
-    required this.onChange,
-    required this.swatches,
-  });
-
-  @override
-  State<_VariantColorPicker> createState() => _VariantColorPickerState();
-}
-
-class _VariantColorPickerState extends State<_VariantColorPicker> {
-  Future<void> _openPicker() async {
-    var picked = _parseHex(widget.value);
-    final hexController =
-        TextEditingController(text: _normalizeHex(widget.value));
-    await showDialog(
-      context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setDialog) {
-            final maxContentHeight =
-                (MediaQuery.sizeOf(context).height * 0.68).clamp(300.0, 420.0);
-            final pickerHeight = (maxContentHeight - 112).clamp(210.0, 300.0);
-
-            void commitHex(String raw) {
-              final normalized = _normalizeHex(raw);
-              if (normalized.isEmpty) return;
-              setDialog(() {
-                picked = _parseHex(normalized);
-                hexController.text = normalized;
-              });
-            }
-
-            // Force light styling: the app can run in system dark mode, which
-            // turns the picker's slider/label boxes and the hex field black.
-            // Web shows palette + hex input + swatches only, so the RGB/HSV
-            // label boxes are hidden too.
-            return Theme(
-              data: ThemeData.light(useMaterial3: true),
-              child: AlertDialog(
-                backgroundColor: Colors.white,
-                surfaceTintColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                content: SizedBox(
-                  width: 280,
-                  height: maxContentHeight,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        height: pickerHeight,
-                        child: ColorPicker(
-                          pickerColor: picked,
-                          onColorChanged: (c) {
-                            setDialog(() {
-                              picked = c;
-                              hexController.text = _colorToHex(c);
-                            });
-                          },
-                          enableAlpha: false,
-                          displayThumbColor: true,
-                          pickerAreaHeightPercent: 0.7,
-                          labelTypes: const [],
-                          pickerAreaBorderRadius: BorderRadius.circular(8),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      SizedBox(
-                        height: 44,
-                        child: TextField(
-                          controller: hexController,
-                          decoration: InputDecoration(
-                            hintText: '#8B5E3C',
-                            hintStyle: const TextStyle(
-                              color: Color(0xFF8B90A2),
-                              fontFamily: 'monospace',
-                              fontSize: 12,
-                            ),
-                            filled: true,
-                            fillColor: Colors.white,
-                            isDense: true,
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 10),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(7),
-                              borderSide:
-                                  const BorderSide(color: Color(0xFFD5DEE4)),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(7),
-                              borderSide:
-                                  const BorderSide(color: Color(0xFF078D92)),
-                            ),
-                          ),
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF060D35),
-                          ),
-                          onSubmitted: commitHex,
-                          onChanged: (v) {
-                            if (_normalizeHex(v).isNotEmpty) {
-                              setDialog(
-                                  () => picked = _parseHex(_normalizeHex(v)));
-                            }
-                          },
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: [
-                          for (final s in widget.swatches)
-                            GestureDetector(
-                              onTap: () {
-                                setDialog(() {
-                                  picked = _parseHex(s);
-                                  hexController.text = _normalizeHex(s);
-                                });
-                              },
-                              child: Container(
-                                width: 24,
-                                height: 24,
-                                decoration: BoxDecoration(
-                                  color: _parseHex(s),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color:
-                                        _colorToHex(picked) == _normalizeHex(s)
-                                            ? const Color(0xFF078D92)
-                                            : Colors.black12,
-                                    width: 2,
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text(
-                      'Cancel',
-                      style: TextStyle(
-                        color: Color(0xFF29304D),
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF078D92),
-                      foregroundColor: Colors.white,
-                    ),
-                    onPressed: () {
-                      widget.onChange(_colorToHex(picked));
-                      Navigator.of(context).pop();
-                    },
-                    child: const Text('Done'),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        GestureDetector(
-          onTap: _openPicker,
-          child: Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: _parseHex(widget.value),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFD5DEE4)),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            widget.value.toUpperCase(),
-            style: const TextStyle(
-              fontFamily: 'monospace',
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF060D35),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _VariantsEditorState extends State<_VariantsEditor> {
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < widget.variants.length; i++) ...[
-          Container(
-            key: ValueKey(widget.variants[i]),
-            padding: const EdgeInsets.fromLTRB(12, 10, 8, 12),
-            decoration: BoxDecoration(
-              color: PublishStyle.fieldFill,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: PublishStyle.fieldBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _VariantColorPicker(
-                        value: widget.variants[i].color,
-                        swatches: widget.swatches,
-                        onChange: (hex) => setState(
-                          () => widget.variants[i].color = hex,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      onPressed: () {
-                        setState(() {
-                          if (widget.variants.length <= 1) {
-                            widget.variants[i].sizeController.clear();
-                            widget.variants[i].stockController.clear();
-                            widget.variants[i].priceController.clear();
-                          } else {
-                            widget.variants.removeAt(i);
-                          }
-                        });
-                        widget.onChanged();
-                      },
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'Remove variant',
-                      icon: const Icon(LucideIcons.trash2,
-                          size: 17, color: PublishStyle.soft),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                PublishField(
-                  label: 'Size',
-                  hint: 'One Size',
-                  controller: widget.variants[i].sizeController,
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: PublishField(
-                        label: 'Stock',
-                        hint: '0',
-                        controller: widget.variants[i].stockController,
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: PublishField(
-                        label: 'Price',
-                        hint: '0',
-                        controller: widget.variants[i].priceController,
-                        keyboardType: TextInputType.number,
-                        prefixText: '₹ ',
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-        PublishAddButton(
-          label: 'Add variant',
-          onTap: () {
-            setState(() => widget.variants.add(_ProductVariant()));
-            widget.onChanged();
-          },
-        ),
       ],
     );
   }

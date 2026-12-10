@@ -2,6 +2,7 @@
 //
 // Every section below maps 1:1 to a block of that frame. Measurements are the
 // Figma values on a 402pt-wide canvas with a 16pt gutter.
+import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -16,6 +17,10 @@ import '../visitor_product_detail_page.dart';
 import '../visitor_service_detail_page.dart';
 import 'marketplace_detail_cards.dart' show mkCreatorOfItem;
 import 'marketplace_people_section.dart' show mkOpenCreatorStore;
+import '../../../widgets/safe_network_image.dart';
+import 'marketplace_promotions.dart'
+    show MkHeroSlide, MkPromoBanner, MkTags, mkTagsOf;
+import 'marketplace_variants.dart' show MkSwatchDot, mkColorSwatch;
 import 'store_money.dart';
 import 'store_shared_widgets.dart';
 import 'marketplace_font.dart';
@@ -988,13 +993,58 @@ class MkDealsAndOffers extends StatelessWidget {
   final VoidCallback onElectronics;
   final VoidCallback onBCoins;
 
+  /// Admin promo banners (`GET /api/marketplace-banners`). When present
+  /// they replace the built-in cards; each opens its own `ctaLink`.
+  final List<MkPromoBanner> banners;
+  final ValueChanged<MkPromoBanner>? onBannerTap;
+
   const MkDealsAndOffers({
     super.key,
     required this.onCreatorOffer,
     required this.onBeauty,
     required this.onElectronics,
     required this.onBCoins,
+    this.banners = const [],
+    this.onBannerTap,
   });
+
+  List<Widget> _serverBanners() {
+    final out = <Widget>[];
+    final small = <MkPromoBanner>[];
+    void flushSmall() {
+      if (small.isEmpty) return;
+      if (out.isNotEmpty) out.add(const SizedBox(height: 16));
+      out.add(Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < small.length; i++) ...[
+            if (i > 0) const SizedBox(width: 16),
+            Expanded(
+              child: _ServerDealTile(
+                banner: small[i],
+                onTap: () => onBannerTap?.call(small[i]),
+              ),
+            ),
+          ],
+        ],
+      ));
+      small.clear();
+    }
+
+    for (final b in banners) {
+      if (b.isLarge) {
+        flushSmall();
+        if (out.isNotEmpty) out.add(const SizedBox(height: 16));
+        out.add(
+            _ServerOfferBanner(banner: b, onTap: () => onBannerTap?.call(b)));
+      } else {
+        small.add(b);
+        if (small.length == 3) flushSmall();
+      }
+    }
+    flushSmall();
+    return out;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1029,37 +1079,39 @@ class MkDealsAndOffers extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Column(
-              children: [
-                _CreatorOfferBanner(onTap: onCreatorOffer),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _DealTile(
-                        caption: 'Beauty Essential',
-                        highlight: '50% OFF',
-                        accent: MkColors.brand,
-                        background: 'deal_beauty_bg',
-                        product: 'deal_beauty_product',
-                        onTap: onBeauty,
+              children: banners.isNotEmpty
+                  ? _serverBanners()
+                  : [
+                      _CreatorOfferBanner(onTap: onCreatorOffer),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _DealTile(
+                              caption: 'Beauty Essential',
+                              highlight: '50% OFF',
+                              accent: MkColors.brand,
+                              background: 'deal_beauty_bg',
+                              product: 'deal_beauty_product',
+                              onTap: onBeauty,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: _DealTile(
+                              caption: 'Electronics up to',
+                              highlight: '50% OFF',
+                              accent: const Color(0xFF0159AA),
+                              background: 'deal_electronics_bg',
+                              product: 'deal_electronics_product',
+                              onTap: onElectronics,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(child: _BCoinsTile(onTap: onBCoins)),
+                        ],
                       ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: _DealTile(
-                        caption: 'Electronics up to',
-                        highlight: '50% OFF',
-                        accent: const Color(0xFF0159AA),
-                        background: 'deal_electronics_bg',
-                        product: 'deal_electronics_product',
-                        onTap: onElectronics,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(child: _BCoinsTile(onTap: onBCoins)),
-                  ],
-                ),
-              ],
+                    ],
             ),
           ),
         ],
@@ -1185,6 +1237,292 @@ class _CreatorOfferBanner extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Admin "large" banner: same frame as the Special Creator offers card,
+/// with the banner's own image, colours and copy.
+class _ServerOfferBanner extends StatelessWidget {
+  final MkPromoBanner banner;
+  final VoidCallback onTap;
+  const _ServerOfferBanner({required this.banner, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = banner.dark ? Colors.white : MkColors.ink;
+    final small = GoogleFonts.roboto(fontSize: 14, color: fg);
+    final big = GoogleFonts.podkova(
+        fontSize: 20, fontWeight: FontWeight.w700, color: MkColors.brand);
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 154,
+        decoration: BoxDecoration(
+          color: banner.backgroundColor ??
+              (banner.dark ? const Color(0xFF1E1F24) : Colors.white),
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: _raisedShadow,
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (banner.imageUrl.isNotEmpty)
+                SafeNetworkImage(
+                  url: banner.imageUrl,
+                  fit: BoxFit.cover,
+                  debugLabel: 'mk-promo-banner',
+                ),
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.centerRight,
+                    end: Alignment.centerLeft,
+                    colors: banner.dark
+                        ? const [Color(0x00000000), Color(0xB3000000)]
+                        : const [Color(0x00FFFFFF), Color(0xB2FFFFFF)],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 24,
+                top: 0,
+                bottom: 0,
+                right: 120,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (banner.title.isNotEmpty)
+                      Text(banner.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: small),
+                    if (banner.highlight.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(banner.highlight,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: big),
+                    ],
+                    if (banner.description.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(banner.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: small),
+                    ],
+                    if (banner.ctaText.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      MkPillButton(label: banner.ctaText, onTap: onTap),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Admin "small" banner: deal-tile frame (caption, highlight, image).
+class _ServerDealTile extends StatelessWidget {
+  final MkPromoBanner banner;
+  final VoidCallback onTap;
+  const _ServerDealTile({required this.banner, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = banner.dark ? Colors.white : MkColors.ink;
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 147,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: banner.backgroundColor ??
+              (banner.dark ? const Color(0xFF1E1F24) : Colors.white),
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: _raisedShadow,
+        ),
+        padding: const EdgeInsets.all(8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (banner.title.isNotEmpty)
+              Text(banner.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.roboto(fontSize: 10, color: fg)),
+            const SizedBox(height: 5),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    banner.highlight.isNotEmpty
+                        ? banner.highlight
+                        : banner.ctaText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.sourceSans3(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: MkColors.brand,
+                      height: 1,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const _ArrowDot(color: MkColors.brand),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: banner.imageUrl.isEmpty
+                  ? Text(banner.description,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.roboto(fontSize: 10, color: fg))
+                  : Center(
+                      child: SafeNetworkImage(
+                        url: banner.imageUrl,
+                        fit: BoxFit.contain,
+                        debugLabel: 'mk-promo-tile',
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Top hero carousel from `GET /api/marketplace-hero-slides` (title,
+/// description, image; no link), in the ALL banner's 213pt slot.
+class MkHeroSlides extends StatefulWidget {
+  final List<MkHeroSlide> slides;
+  final VoidCallback onExplore;
+  const MkHeroSlides(
+      {super.key, required this.slides, required this.onExplore});
+
+  @override
+  State<MkHeroSlides> createState() => _MkHeroSlidesState();
+}
+
+class _MkHeroSlidesState extends State<MkHeroSlides> {
+  final _controller = PageController();
+  Timer? _timer;
+  int _page = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.slides.length > 1) {
+      _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+        if (!mounted || !_controller.hasClients) return;
+        final next = (_page + 1) % widget.slides.length;
+        _controller.animateToPage(next,
+            duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slides = widget.slides;
+    return SizedBox(
+      height: MkIllustratedBanner.height,
+      child: Stack(
+        children: [
+          PageView.builder(
+            controller: _controller,
+            itemCount: slides.length,
+            onPageChanged: (i) => setState(() => _page = i),
+            itemBuilder: (context, i) {
+              final slide = slides[i];
+              return LayoutBuilder(builder: (context, c) {
+                final k = (c.maxWidth / 402).clamp(0.8, 1.2);
+                return Stack(
+                  children: [
+                    if (slide.imageUrl.isNotEmpty)
+                      Positioned(
+                        right: 16 * k,
+                        bottom: 16,
+                        top: 16,
+                        width: 180 * k,
+                        child: SafeNetworkImage(
+                          url: slide.imageUrl,
+                          fit: BoxFit.contain,
+                          debugLabel: 'mk-hero-slide',
+                        ),
+                      ),
+                    Positioned(
+                      left: 16,
+                      top: 30,
+                      width: (slide.imageUrl.isEmpty ? 360 : 200) * k,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(slide.title,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: mkHeroTitleStyle()),
+                          if (slide.description.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Text(slide.description,
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: mkHeroBodyStyle()),
+                          ],
+                          const SizedBox(height: 8),
+                          MkPillButton(
+                              label: 'Explore', onTap: widget.onExplore),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              });
+            },
+          ),
+          if (slides.length > 1)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 8,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < slides.length; i++)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      width: i == _page ? 16 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: i == _page
+                            ? MkColors.brand
+                            : const Color(0x33000000),
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -2269,6 +2607,24 @@ class MkProductCard extends StatelessWidget {
         : 0;
     final rating = double.tryParse(item.rating);
     final isNew = _isNew(item.raw);
+    // Admin tags ("25% off"); the card has room for the first one.
+    final adminTags = mkTagsOf(item.raw)
+        .where((t) => t.toLowerCase() != 'new' || !isNew)
+        .toList();
+    final adminTag = adminTags.isEmpty ? null : adminTags.first;
+    final adminColor =
+        adminTag == null ? null : MkTags.instance.colorOf(adminTag);
+    // Colour variants as swatch dots (hex values never shown as text).
+    final swatches = <Color>[];
+    for (final r in StoreMockState.variantsOf(item)) {
+      for (final v in [
+        if (r.isColor) r.value,
+        if (r.dependentType.toLowerCase() == 'color') ...r.dependentValues,
+      ]) {
+        final c = mkColorSwatch(v);
+        if (c != null && !swatches.contains(c)) swatches.add(c);
+      }
+    }
 
     return GestureDetector(
       onTap: () => _openDetail(context),
@@ -2344,7 +2700,10 @@ class MkProductCard extends StatelessWidget {
                                         height: 1.4,
                                         letterSpacing: 0.35),
                                   ),
-                                  if (!_isService || isNew) ...[
+                                  if (!_isService ||
+                                      isNew ||
+                                      adminTag != null ||
+                                      swatches.isNotEmpty) ...[
                                     const SizedBox(height: 4),
                                     Row(
                                       children: [
@@ -2368,6 +2727,32 @@ class MkProductCard extends StatelessWidget {
                                             background: Color(0xFFF4D779),
                                             foreground: Color(0xFF564003),
                                           ),
+                                        if (adminTag != null) ...[
+                                          if (!_isService || isNew)
+                                            const SizedBox(width: 6.4),
+                                          Flexible(
+                                            child: _CardTag(
+                                              label: adminTag,
+                                              background:
+                                                  adminColor ?? MkColors.brand,
+                                              foreground: (adminColor ??
+                                                              MkColors.brand)
+                                                          .computeLuminance() >
+                                                      0.6
+                                                  ? MkColors.ink
+                                                  : Colors.white,
+                                            ),
+                                          ),
+                                        ],
+                                        if (swatches.isNotEmpty) ...[
+                                          const Spacer(),
+                                          for (final c in swatches.take(4))
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                  left: 3),
+                                              child: MkSwatchDot(c, size: 10),
+                                            ),
+                                        ],
                                       ],
                                     ),
                                   ],
@@ -2556,6 +2941,8 @@ class _CardTag extends StatelessWidget {
         ),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: GoogleFonts.roboto(
               fontSize: 12, fontWeight: FontWeight.w500, color: foreground),
         ),

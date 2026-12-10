@@ -286,11 +286,16 @@ class TrackingLine {
   final int quantity;
   final double price;
 
+  /// The variant snapshot copied from the cart at checkout
+  /// (`Order.items[].variant`), empty when none.
+  final Map<String, dynamic> variant;
+
   const TrackingLine({
     required this.title,
     required this.imageUrl,
     required this.quantity,
     required this.price,
+    this.variant = const {},
   });
 }
 
@@ -417,11 +422,15 @@ class TrackingOrder {
         final qty = (fm['quantity'] is num)
             ? (fm['quantity'] as num).toInt()
             : int.tryParse('${fm['quantity'] ?? 1}') ?? 1;
+        final variant = fm['variant'];
         lines.add(TrackingLine(
           title: lineTitle,
           imageUrl: _imageOf(pm),
           quantity: qty.clamp(1, 99),
           price: StoreMockState.amountOf(pm),
+          variant: variant is Map
+              ? variant.map((k, v) => MapEntry(k.toString(), v))
+              : const {},
         ));
       }
       title = lines.first.title;

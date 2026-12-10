@@ -16,6 +16,7 @@ import 'store_order_tracking_page.dart';
 import 'store_saved_address_page.dart';
 import 'store_theme.dart';
 import 'shared/marketplace_font.dart';
+import 'shared/marketplace_variants.dart' show MkVariantChoiceText;
 
 class VisitorProductPaymentPage extends StatefulWidget {
   final String amount;
@@ -1200,15 +1201,21 @@ class VisitorProductPurchaseSuccessPage extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                       style:
                                           mkSegoe(16, weight: FontWeight.w600)),
+                                  if (l.variantKey.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    MkVariantChoiceText(l.variant,
+                                        style: mkSegoe(12,
+                                            color: const Color(0xFF555964))),
+                                  ],
                                   const SizedBox(height: 4),
                                   Text(
-                                      '${formatStoreMoney(l.item.price)} × ${l.quantity}',
+                                      '${formatStoreMoney(l.unitPrice)} × ${l.quantity}',
                                       style: mkSegoe(14,
                                           color: const Color(0xFF272B36))),
                                 ],
                               ),
                             ),
-                            Text(formatStoreMoney(l.item.price * l.quantity),
+                            Text(formatStoreMoney(l.total),
                                 style: mkSegoe(18, weight: FontWeight.w600)),
                           ],
                         ),

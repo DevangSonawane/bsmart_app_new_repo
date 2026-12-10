@@ -17,6 +17,7 @@ import 'marketplace_order_actions.dart';
 import 'store_money.dart';
 import 'store_shared_widgets.dart';
 import 'marketplace_font.dart';
+import 'marketplace_variants.dart' show MkVariantChoiceText;
 
 // ─────────────────────────── helpers ───────────────────────────
 
@@ -103,6 +104,17 @@ Widget _tag(String label, {bool outlined = false}) => Container(
         border: outlined ? Border.all(color: MkDetail.grey) : null,
       ),
       child: Text(label, style: mkFont(fontSize: 13, color: MkColors.ink)),
+    );
+
+/// Grey chip with the chosen variant ("Color: ● Red • Size: M").
+Widget _variantTag(Map<String, dynamic> variant) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE3E7EF),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: MkVariantChoiceText(variant,
+          style: mkFont(fontSize: 13, color: MkColors.ink)),
     );
 
 /// Figma "My orders": blue Product / Service pill beside the status.
@@ -651,6 +663,8 @@ class _OrderPartCardState extends State<_OrderPartCard> {
                             ]
                           : [
                               if (first != null) _tag('Qty ${first.quantity}'),
+                              if (first != null && first.variant.isNotEmpty)
+                                _variantTag(first.variant),
                               if (o.lines.length > 1)
                                 _tag('+${o.lines.length - 1} more'),
                             ],
@@ -852,9 +866,18 @@ class MkOrderDetailsPage extends StatelessWidget {
                         ),
                         row('Payment Method', _paymentMethod),
                         const Divider(height: 16, color: MkDetail.line),
-                        for (final l in order.lines)
+                        for (final l in order.lines) ...[
                           row('${l.title} × ${l.quantity}',
                               formatStoreMoney(l.price * l.quantity)),
+                          if (l.variant.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: MkVariantChoiceText(l.variant),
+                              ),
+                            ),
+                        ],
                         row(
                             'Subtotal',
                             formatStoreMoney(

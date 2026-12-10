@@ -13,6 +13,7 @@ import '../../utils/url_helper.dart';
 import '../../widgets/safe_network_image.dart';
 import 'shared/marketplace_figma_home.dart';
 import 'shared/marketplace_people_section.dart';
+import 'shared/marketplace_promotions.dart';
 import 'shared/marketplace_tab_sections.dart';
 import 'shared/marketplace_swiggy_header.dart';
 import 'shared/store_shared_widgets.dart';
@@ -62,6 +63,11 @@ class _VisitorMarketplaceHomePageState
   MkCreatorFilter _creatorFilter = MkCreatorFilter.all;
   MkCreatorCategory? _creatorCategory;
 
+  /// Banner link `/market?tags=a,b`: a multi-tag filter applied in place
+  /// on the home listing.
+  List<String> _homeTags = const [];
+  final GlobalKey _listingKey = GlobalKey();
+
   bool get _isMarketplace => (widget.ownerUserId?.trim() ?? '').isEmpty;
 
   @override
@@ -80,6 +86,9 @@ class _VisitorMarketplaceHomePageState
     if (_isMarketplace) {
       MkFollowing.ids.addListener(_handleStoreChanged);
       unawaited(MkFollowing.load());
+      MkTags.instance.addListener(_handleStoreChanged);
+      unawaited(MkTags.instance.loadAll());
+      unawaited(MkPromotions.load().then((_) => _handleStoreChanged()));
     }
   }
 
@@ -90,6 +99,7 @@ class _VisitorMarketplaceHomePageState
     StoreAddressBook.instance.removeListener(_handleStoreChanged);
     mkRecentlyViewed.removeListener(_handleStoreChanged);
     MkFollowing.ids.removeListener(_handleStoreChanged);
+    MkTags.instance.removeListener(_handleStoreChanged);
     _searchController.dispose();
     super.dispose();
   }
@@ -352,6 +362,11 @@ class _VisitorMarketplaceHomePageState
       items =
           items.where((item) => item.category.trim().toLowerCase() == category);
     }
+    if (_homeTags.isNotEmpty) {
+      final wanted = _homeTags.map((t) => t.toLowerCase()).toSet();
+      items = items.where((item) =>
+          mkTagsOf(item.raw).any((t) => wanted.contains(t.toLowerCase())));
+    }
     switch (_listingTab) {
       case MkListingTab.newlyArrived:
         final list = items.toList();
@@ -462,6 +477,22 @@ class _VisitorMarketplaceHomePageState
     ];
   }
 
+  /// Applies `/market?tags=...` in place and scrolls to the listing.
+  void _applyHomeTags(List<String> tags) {
+    setState(() {
+      _homeTags = tags;
+      _searchQuery = '';
+      _searchController.clear();
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final ctx = _listingKey.currentContext;
+      if (ctx != null) {
+        Scrollable.ensureVisible(ctx,
+            duration: const Duration(milliseconds: 350), curve: Curves.easeOut);
+      }
+    });
+  }
+
   Widget _buildFigmaHome(BuildContext context) {
     final store = StoreMockState.instance;
     final searching = _searchQuery.trim().isNotEmpty;
@@ -503,11 +534,18 @@ class _VisitorMarketplaceHomePageState
               .take(3)
               .toList(),
         ),
-      MkHomeTab.all => null,
+      MkHomeTab.all => MkPromotions.heroSlides.isEmpty
+          ? null
+          : MkHeroSlides(
+              slides: MkPromotions.heroSlides,
+              onExplore: () => _selectHomeTab(MkHomeTab.products),
+            ),
     };
     final listing = _figmaListing();
     final emptyBody = switch (_listingTab) {
       _ when searching => 'No listings match "${_searchQuery.trim()}".',
+      _ when _homeTags.isNotEmpty =>
+        'No listings tagged ${_homeTags.join(', ')} yet.',
       MkListingTab.under499 => 'Nothing under ₹499 here yet.',
       MkListingTab.nearbyServices => StoreAddressBook.instance.selected == null
           ? 'Add a delivery address to see services near you.'
@@ -552,6 +590,12 @@ class _VisitorMarketplaceHomePageState
           ),
           const SizedBox(height: 34),
           MkDealsAndOffers(
+            banners: MkPromotions.banners,
+            onBannerTap: (b) => mkOpenMarketLink(
+              context,
+              b.ctaLink,
+              onTagsInPlace: _applyHomeTags,
+            ),
             onCreatorOffer: () => openStoreSearch(context),
             onBeauty: () => openStoreSearch(context, category: 'Beauty'),
             onElectronics: () =>
@@ -613,11 +657,21 @@ class _VisitorMarketplaceHomePageState
           const SizedBox(height: 16),
         ...[
           MkListingTabs(
+            key: _listingKey,
             selected: _listingTab,
             tabs: _listingTabs,
             onSelected: (tab) => setState(() => _listingTab = tab),
           ),
           const SizedBox(height: 16),
+          if (_homeTags.isNotEmpty) ...[
+            _HomeTagFilterRow(
+              tags: _homeTags,
+              onRemove: (t) => setState(
+                  () => _homeTags = _homeTags.where((e) => e != t).toList()),
+              onClear: () => setState(() => _homeTags = const []),
+            ),
+            const SizedBox(height: 16),
+          ],
           if (catalogCategories.isNotEmpty) ...[
             MkFilterChips(
               categories: catalogCategories,
@@ -665,7 +719,7 @@ class _VisitorMarketplaceHomePageState
               duration: const Duration(milliseconds: 250),
               child: KeyedSubtree(
                 key: ValueKey(
-                    '${_homeTab.name}|${_listingTab.name}|${_selectedCategory ?? ''}'),
+                    '${_homeTab.name}|${_listingTab.name}|${_selectedCategory ?? ''}|${_homeTags.join(',')}'),
                 // ALL uses the staggered grid with promo tiles; the other
                 // tabs use a plain grid of the same compact cards.
                 child: showPromos
@@ -1301,5 +1355,55 @@ class _StoreItemsContent extends StatelessWidget {
     final text = value?.trim() ?? '';
     if (text.isEmpty || text == 'null') return '';
     return text.toLowerCase();
+  }
+}
+
+/// "Tagged: [25% off ×] [New ×]  Clear" above the home listing.
+class _HomeTagFilterRow extends StatelessWidget {
+  final List<String> tags;
+  final ValueChanged<String> onRemove;
+  final VoidCallback onClear;
+  const _HomeTagFilterRow({
+    required this.tags,
+    required this.onRemove,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 32,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        children: [
+          for (final t in tags)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: GestureDetector(
+                onTap: () => onRemove(t),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MkTagBadge(t, fontSize: 13),
+                    const SizedBox(width: 4),
+                    const Icon(LucideIcons.x, size: 16),
+                  ],
+                ),
+              ),
+            ),
+          Center(
+            child: GestureDetector(
+              onTap: onClear,
+              child: const Text(
+                'Clear',
+                style: TextStyle(
+                    color: MkColors.brand, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

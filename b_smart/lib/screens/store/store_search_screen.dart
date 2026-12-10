@@ -10,15 +10,19 @@ import 'shared/marketplace_detail_widgets.dart';
 import 'shared/marketplace_detail_cards.dart';
 import 'shared/marketplace_figma_home.dart';
 import 'shared/marketplace_people_section.dart';
+import 'shared/marketplace_promotions.dart';
 import 'shared/marketplace_tab_sections.dart';
 import 'shared/store_shared_widgets.dart';
 import 'store_models.dart';
 import 'shared/marketplace_font.dart';
 
 /// Marketplace search (Figma "Search", "Search results", "Filter Results",
-/// "Filters"). Live results come from `q` + `category` on
+/// "Filters"). Live results come from `q` + `category` + `tags` on
 /// `GET /api/influencer-products` and `GET /api/influencer-services`;
 /// filters and sorting apply to those results on the device.
+///
+/// Route arguments: a query string, or `{q, category, tags}` where `tags`
+/// is comma-separated tag names (banner links `/market/tag/:name`).
 class StoreSearchScreen extends StatefulWidget {
   const StoreSearchScreen({super.key});
 
@@ -37,19 +41,24 @@ class _Filters {
   double? minRating;
   bool inStockOnly = false;
 
+  /// Admin tag names; a listing matches when it carries any of them.
+  Set<String> tags = {};
+
   int get count =>
       (sort != _Sort.relevance ? 1 : 0) +
       (price != null ? 1 : 0) +
       (category != null ? 1 : 0) +
       (minRating != null ? 1 : 0) +
-      (inStockOnly ? 1 : 0);
+      (inStockOnly ? 1 : 0) +
+      tags.length;
 
   _Filters copy() => _Filters()
     ..sort = sort
     ..price = price
     ..category = category
     ..minRating = minRating
-    ..inStockOnly = inStockOnly;
+    ..inStockOnly = inStockOnly
+    ..tags = {...tags};
 }
 
 const _priceBands = <String, (double, double)>{
@@ -81,6 +90,9 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
   void initState() {
     super.initState();
     _loadRecent();
+    MkTags.instance.loadAll().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   @override
@@ -96,12 +108,20 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
     } else if (initial is Map) {
       final query = initial['q']?.toString() ?? '';
       final category = initial['category']?.toString() ?? '';
+      final tags = (initial['tags']?.toString() ?? '')
+          .split(',')
+          .map((t) => t.trim())
+          .where((t) => t.isNotEmpty);
       _controller.text = query;
       if (category.trim().isNotEmpty) _routeCategory = category.trim();
-      if (query.trim().isNotEmpty || category.trim().isNotEmpty) {
+      _filters.tags = {...tags};
+      if (_filters.tags.isNotEmpty) _editing = false;
+      if (query.trim().isNotEmpty ||
+          category.trim().isNotEmpty ||
+          _filters.tags.isNotEmpty) {
         // Category browsing keeps the search bar (Figma "Product/Service
         // category Results"); a text query collapses it into a title.
-        _editing = query.trim().isEmpty;
+        _editing = query.trim().isEmpty && _filters.tags.isEmpty;
         _search();
       }
     } else {
@@ -157,7 +177,8 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
   void _search({bool remember = false}) {
     final query = _controller.text.trim();
     final category = _routeCategory;
-    if (query.isEmpty && (category ?? '').isEmpty) {
+    final tags = _filters.tags.toList();
+    if (query.isEmpty && (category ?? '').isEmpty && tags.isEmpty) {
       setState(() {
         _results = null;
         _activeQuery = '';
@@ -166,10 +187,13 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
     }
     if (remember) _remember(query);
     setState(() {
-      _activeQuery = query.isEmpty ? (category ?? '') : query;
+      _activeQuery = query.isNotEmpty
+          ? query
+          : ((category ?? '').isNotEmpty ? category! : tags.join(', '));
       _results = _runSearch(
         query: query.isEmpty ? null : query,
         category: (category ?? '').isEmpty ? null : category,
+        tags: tags,
       );
     });
   }
@@ -186,11 +210,12 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
   static Future<List<StoreMockCatalogItem>> _runSearch({
     String? query,
     String? category,
+    List<String> tags = const [],
   }) async {
     final api = Phase2StoreApi();
     final results = await Future.wait([
-      api.listProducts(query: query, category: category),
-      api.listServices(query: query, category: category),
+      api.listProducts(query: query, category: category, tags: tags),
+      api.listServices(query: query, category: category, tags: tags),
     ]);
     return [
       ...results[0].map(StoreMockState.productFromApi),
@@ -211,6 +236,10 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
       if (f.minRating != null &&
           (double.tryParse(i.rating) ?? 0) < f.minRating!) {
         return false;
+      }
+      if (f.tags.isNotEmpty) {
+        final own = mkTagsOf(i.raw).map((t) => t.toLowerCase()).toSet();
+        if (!f.tags.any((t) => own.contains(t.toLowerCase()))) return false;
       }
       if (f.inStockOnly && i.type == StoreMockItemType.product) {
         final stock = StoreMockState.instance.stockQuantityFor(i);
@@ -248,7 +277,12 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
         ),
       ),
     );
-    if (result != null && mounted) setState(() => _filters = result);
+    if (result == null || !mounted) return;
+    final tagsChanged = result.tags.length != _filters.tags.length ||
+        !result.tags.containsAll(_filters.tags);
+    setState(() => _filters = result);
+    // Tags are a server filter too, so a change refetches.
+    if (tagsChanged) _search();
   }
 
   List<String> get _trending {
@@ -678,6 +712,23 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                       dropdown: true,
                       onTap: () => _openFilters(categories, group: 2),
                     ),
+                  const SizedBox(width: 10),
+                  _FilterPill(
+                    label: _filters.tags.isEmpty
+                        ? 'Tags'
+                        : (_filters.tags.length == 1
+                            ? _filters.tags.first
+                            : '${_filters.tags.length} tags'),
+                    dropdown: _filters.tags.isEmpty,
+                    active: _filters.tags.isNotEmpty,
+                    onClear: _filters.tags.isEmpty
+                        ? null
+                        : () {
+                            setState(() => _filters.tags = {});
+                            _search();
+                          },
+                    onTap: () => _openFilters(categories, group: 5),
+                  ),
                   const SizedBox(width: 10),
                   _FilterPill(
                     label: _filters.minRating == null
@@ -1170,7 +1221,8 @@ class _FiltersPageState extends State<_FiltersPage> {
     'Price',
     'Categories',
     'Ratings',
-    'Availability'
+    'Availability',
+    'Tags',
   ];
 
   int _groupCount(int g) => switch (g) {
@@ -1178,8 +1230,24 @@ class _FiltersPageState extends State<_FiltersPage> {
         1 => _f.price == null ? 0 : 1,
         2 => _f.category == null ? 0 : 1,
         3 => _f.minRating == null ? 0 : 1,
-        _ => _f.inStockOnly ? 1 : 0,
+        4 => _f.inStockOnly ? 1 : 0,
+        _ => _f.tags.length,
       };
+
+  /// Active admin tags, products then services, deduped by name.
+  List<String> get _tagOptions {
+    final out = <String>[];
+    for (final t in [
+      ...MkTags.instance.of('product'),
+      ...MkTags.instance.of('service'),
+      ..._f.tags.map((n) => MkTag(id: '', name: n, type: '')),
+    ]) {
+      if (!out.any((e) => e.toLowerCase() == t.name.toLowerCase())) {
+        out.add(t.name);
+      }
+    }
+    return out;
+  }
 
   List<(String, bool, VoidCallback)> _options() {
     switch (_group) {
@@ -1223,13 +1291,24 @@ class _FiltersPageState extends State<_FiltersPage> {
               () => setState(() => _f.minRating = _f.minRating == r ? null : r)
             ),
         ];
-      default:
+      case 4:
         return [
           (
             'In stock only',
             _f.inStockOnly,
             () => setState(() => _f.inStockOnly = !_f.inStockOnly)
           ),
+        ];
+      default:
+        return [
+          for (final t in _tagOptions)
+            (
+              t,
+              _f.tags.contains(t),
+              () => setState(() {
+                    if (!_f.tags.remove(t)) _f.tags.add(t);
+                  })
+            ),
         ];
     }
   }

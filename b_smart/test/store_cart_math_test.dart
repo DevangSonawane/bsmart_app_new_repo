@@ -75,7 +75,8 @@ void main() {
 
     test('variant label joins the present parts', () {
       final l = line('a', 1, 1, variant: {'color': 'red', 'size': 'L'});
-      expect(l.variantLabel, 'red · L');
+      // Generic variants name each axis (legacy color/size → Color/Size).
+      expect(l.variantLabel, 'Color: red · Size: L');
     });
   });
 

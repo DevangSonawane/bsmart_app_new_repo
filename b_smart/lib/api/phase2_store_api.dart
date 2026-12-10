@@ -1,4 +1,6 @@
 import '../models/store_profile.dart';
+import '../screens/store/shared/marketplace_variants.dart'
+    show mkCartVariantPayload;
 import 'api_client.dart';
 
 class Phase2StoreApi {
@@ -57,13 +59,19 @@ class Phase2StoreApi {
     }
   }
 
+  /// Browse. [tags] are tag *names*, sent comma-separated as `tags`.
   Future<List<Map<String, dynamic>>> listProducts({
     String? query,
     String? category,
+    List<String>? tags,
   }) async {
     final data = await _cachedGet(
       '/influencer-products',
-      queryParams: _cleanQuery({'q': query, 'category': category}),
+      queryParams: _cleanQuery({
+        'q': query,
+        'category': category,
+        'tags': (tags == null || tags.isEmpty) ? null : tags.join(','),
+      }),
     );
     return _asList(data);
   }
@@ -71,11 +79,54 @@ class Phase2StoreApi {
   Future<List<Map<String, dynamic>>> listServices({
     String? query,
     String? category,
+    List<String>? tags,
   }) async {
     final data = await _cachedGet(
       '/influencer-services',
-      queryParams: _cleanQuery({'q': query, 'category': category}),
+      queryParams: _cleanQuery({
+        'q': query,
+        'category': category,
+        'tags': (tags == null || tags.isEmpty) ? null : tags.join(','),
+      }),
     );
+    return _asList(data);
+  }
+
+  /// Active admin tags: `GET /marketplace-tags?type=product|service`
+  /// → `{tags: [{_id, name, type, color}]}`.
+  Future<List<Map<String, dynamic>>> marketplaceTags({
+    required String type,
+  }) async {
+    final data =
+        await _cachedGet('/marketplace-tags', queryParams: {'type': type});
+    return _listUnder(data, 'tags');
+  }
+
+  /// Active promo banners, sorted by order: `{banners: [...]}`.
+  Future<List<Map<String, dynamic>>> marketplaceBanners() async {
+    return _listUnder(await _cachedGet('/marketplace-banners'), 'banners');
+  }
+
+  /// Top hero carousel slides (title/description/image, no link).
+  Future<List<Map<String, dynamic>>> marketplaceHeroSlides() async {
+    final data = await _cachedGet('/marketplace-hero-slides');
+    return _listUnder(data, 'slides');
+  }
+
+  /// Restock: `PATCH /influencer-products/:id/stock` adds [quantity] to
+  /// the current stock.
+  Future<Map<String, dynamic>> restockProduct(String id, int quantity) async {
+    return _asMap(await _patch('/influencer-products/$id/stock',
+        body: {'quantity': quantity}));
+  }
+
+  static List<Map<String, dynamic>> _listUnder(dynamic data, String key) {
+    if (data is Map) {
+      for (final k in [key, 'data', 'items']) {
+        final v = data[k];
+        if (v is List) return v.whereType<Map>().map(_stringMap).toList();
+      }
+    }
     return _asList(data);
   }
 
@@ -171,17 +222,12 @@ class Phase2StoreApi {
     }));
   }
 
+  /// Generic `{variant_type, value, dependent_type, dependent_value}`;
+  /// legacy `{color, size}` maps are converted, never sent as-is.
   static Map<String, dynamic> _cartVariantPayload(
     Map<String, dynamic>? variant,
-  ) {
-    if (variant == null || variant.isEmpty) return const {};
-    final payload = <String, dynamic>{};
-    for (final key in const ['color', 'size']) {
-      final value = variant[key]?.toString().trim();
-      if (value != null && value.isNotEmpty) payload[key] = value;
-    }
-    return payload;
-  }
+  ) =>
+      mkCartVariantPayload(variant);
 
   Future<void> removeCartItem(String productId) async {
     await _delete('/cart/items/$productId');

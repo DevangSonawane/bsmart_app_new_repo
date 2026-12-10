@@ -11,6 +11,8 @@ import 'shared/marketplace_detail_cards.dart';
 import 'shared/marketplace_detail_widgets.dart';
 import 'shared/marketplace_figma_home.dart';
 import 'shared/marketplace_people_section.dart';
+import 'shared/marketplace_promotions.dart';
+import 'shared/marketplace_variants.dart';
 import 'shared/store_money.dart';
 import 'store_address_book.dart';
 import 'store_models.dart';
@@ -52,34 +54,72 @@ class VisitorProductDetailPage extends StatefulWidget {
 class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
   late StoreMockCatalogItem _item;
   int _quantity = 1;
+
+  /// Chosen primary value (e.g. "Red") and dependent value (e.g. "M").
   String? _selectedColor;
   String? _selectedSize;
 
   static final _serverIdPattern = RegExp(r'^[0-9a-fA-F]{24}$');
 
-  List<Map<String, String>> get _variants => StoreMockState.variantsOf(_item);
+  List<MkVariantRow> get _variants => StoreMockState.variantsOf(_item);
 
-  Set<String> get _colors => StoreMockState.colorsOf(_item);
-
-  Set<String> get _sizes => StoreMockState.sizesOf(_item);
-
-  Map<String, dynamic> get _selectedVariant {
-    final variant = <String, dynamic>{
-      if (_selectedColor != null) 'color': _selectedColor,
-      if (_selectedSize != null) 'size': _selectedSize,
-    };
-    for (final option in _variants) {
-      final matchesColor =
-          _selectedColor == null || option['color'] == _selectedColor;
-      final matchesSize =
-          _selectedSize == null || option['size'] == _selectedSize;
-      if (!matchesColor || !matchesSize) continue;
-      final price = double.tryParse(option['price'] ?? '');
-      final stock = int.tryParse(option['stock'] ?? '');
-      if (price != null && price > 0) variant['price'] = price;
-      if (stock != null) variant['stock_quantity'] = stock;
-      break;
+  /// Primary axis values in listing order (one per row, deduped).
+  List<String> get _colors {
+    final out = <String>[];
+    for (final r in _variants) {
+      if (!out.contains(r.value)) out.add(r.value);
     }
+    return out;
+  }
+
+  String get _primaryType => _variants.isEmpty ? '' : _variants.first.type;
+
+  /// Rows for the selected primary value.
+  List<MkVariantRow> get _primaryRows =>
+      _variants.where((r) => r.value == _selectedColor).toList();
+
+  /// Dependent values offered under the selected primary value.
+  List<String> get _sizes {
+    final out = <String>[];
+    for (final r in _primaryRows) {
+      for (final d in r.dependentValues) {
+        if (!out.contains(d)) out.add(d);
+      }
+    }
+    return out;
+  }
+
+  String get _dependentType {
+    for (final r in _primaryRows) {
+      if (r.dependentType.isNotEmpty) return r.dependentType;
+    }
+    return '';
+  }
+
+  MkVariantRow? get _selectedRow => _variants.isEmpty || _selectedColor == null
+      ? null
+      : mkRowForChoice(_variants, _choice);
+
+  Map<String, dynamic> get _choice => {
+        if (_selectedColor != null) ...{
+          'variant_type': _primaryType,
+          'value': _selectedColor,
+        },
+        if (_selectedColor != null &&
+            _selectedSize != null &&
+            _dependentType.isNotEmpty) ...{
+          'dependent_type': _dependentType,
+          'dependent_value': _selectedSize,
+        },
+      };
+
+  /// The buyer's choice in cart shape, plus the row's price and stock.
+  Map<String, dynamic> get _selectedVariant {
+    final variant = Map<String, dynamic>.from(_choice);
+    if (variant.isEmpty) return variant;
+    final row = _selectedRow;
+    if (row?.price != null && row!.price! > 0) variant['price'] = row.price;
+    if (row?.stock != null) variant['stock_quantity'] = row!.stock;
     return variant;
   }
 
@@ -93,17 +133,8 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
   }
 
   double get _displayPriceValue {
-    if (_variants.isNotEmpty) {
-      for (final v in _variants) {
-        final matchesColor =
-            _selectedColor == null || v['color'] == _selectedColor;
-        final matchesSize = _selectedSize == null || v['size'] == _selectedSize;
-        if (matchesColor && matchesSize) {
-          final parsed = double.tryParse(v['price'] ?? '');
-          if (parsed != null && parsed > 0) return parsed;
-        }
-      }
-    }
+    final price = _selectedRow?.price;
+    if (price != null && price > 0) return price;
     return _item.price;
   }
 
@@ -128,7 +159,7 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
     }
     var maxVariant = 0.0;
     for (final v in _variants) {
-      final parsed = double.tryParse(v['price'] ?? '');
+      final parsed = v.price;
       if (parsed != null && parsed > maxVariant) maxVariant = parsed;
     }
     if (maxVariant > _displayPriceValue) return maxVariant;
@@ -293,6 +324,9 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
       _quantity = 1;
     }
     StoreMockState.instance.addListener(_syncQuantityFromCart);
+    MkTags.instance.loadAll().then((_) {
+      if (mounted) setState(() {});
+    });
     _refreshDetail();
   }
 
@@ -303,11 +337,16 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
     super.dispose();
   }
 
+  /// Default row (`is_default`, else the first) and its first dependent.
   void _selectDefaultVariant() {
-    final colors = StoreMockState.colorsOf(_item);
-    final sizes = StoreMockState.sizesOf(_item);
-    if (colors.isNotEmpty) _selectedColor = colors.first;
-    if (sizes.isNotEmpty) _selectedSize = sizes.first;
+    final rows = _variants;
+    if (rows.isEmpty) return;
+    final row = rows.firstWhere((r) => r.isDefault, orElse: () => rows.first);
+    _selectedColor ??= row.value;
+    final sizes = _sizes;
+    if (_selectedSize == null || !sizes.contains(_selectedSize)) {
+      _selectedSize = sizes.isEmpty ? null : sizes.first;
+    }
   }
 
   void _onVariantChanged() {
@@ -332,17 +371,11 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
       final fresh = StoreMockState.productFromApi(data);
       setState(() {
         _item = fresh;
-        if (_selectedColor != null &&
-            !StoreMockState.colorsOf(fresh).contains(_selectedColor)) {
+        if (_selectedColor != null && !_colors.contains(_selectedColor)) {
           _selectedColor = null;
-        }
-        if (_selectedSize != null &&
-            !StoreMockState.sizesOf(fresh).contains(_selectedSize)) {
           _selectedSize = null;
         }
-        if (_selectedColor == null || _selectedSize == null) {
-          _selectDefaultVariant();
-        }
+        _selectDefaultVariant();
         final maxQuantity = _maxQuantity;
         _quantity = maxQuantity <= 0 ? 1 : _quantity.clamp(1, maxQuantity);
       });
@@ -462,21 +495,35 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
     return null;
   }
 
-  String get _sizeLabel =>
-      _rawText(_item.raw, const ['variant_label', 'size_label', 'sizeLabel']) ??
-      'Size';
+  String get _sizeLabel => _dependentType.isNotEmpty
+      ? _dependentType
+      : (_rawText(
+              _item.raw, const ['variant_label', 'size_label', 'sizeLabel']) ??
+          'Size');
 
+  /// Row price for a dependent value under the selected primary value
+  /// (stock and price are per row).
   double? _priceForSize(String size) {
-    for (final v in _variants) {
-      final matchesColor =
-          _selectedColor == null || v['color'] == _selectedColor;
-      if (v['size'] == size && matchesColor) {
-        final p = double.tryParse(v['price'] ?? '');
-        if (p != null && p > 0) return p;
-      }
+    final row = mkRowForChoice(_variants, {
+      'variant_type': _primaryType,
+      'value': _selectedColor ?? '',
+      'dependent_type': _dependentType,
+      'dependent_value': size,
+    });
+    final p = row?.price;
+    return p != null && p > 0 ? p : null;
+  }
+
+  /// A row's own image, when the seller uploaded one.
+  String? _rowImage(String value) {
+    for (final r in _variants) {
+      if (r.value == value && r.imageUrl.isNotEmpty) return r.imageUrl;
     }
     return null;
   }
+
+  String _thumbFor(String value, int i, List<String> images, String cover) =>
+      _rowImage(value) ?? (images.isEmpty ? cover : images[i % images.length]);
 
   Map<String, String> get _specifications {
     final raw = _item.raw;
@@ -632,22 +679,34 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
           gap,
           if (colors.isNotEmpty) ...[
             pad(MkThumbStripCard(
-              label: 'Color',
+              label: _primaryType,
               value: _selectedColor == null
                   ? 'Select'
-                  : mkColorLabel(_selectedColor!),
+                  : mkAxisValueLabel(_primaryType, _selectedColor!),
               thumbs: [
                 for (var i = 0; i < colors.length; i++)
                   MkThumb(
-                    images.isEmpty ? cover : images[i % images.length],
-                    mkColorLabel(colors[i]),
-                    swatch: mkParseColor(colors[i]),
+                    _thumbFor(colors[i], i, images, cover),
+                    mkAxisValueLabel(_primaryType, colors[i]),
+                    swatch:
+                        mkIsColorAxis(_primaryType) || mkIsHexColor(colors[i])
+                            ? mkColorSwatch(colors[i])
+                            : null,
                   ),
               ],
               selected: colors.indexOf(_selectedColor ?? ''),
               onSelected: (i) {
-                setState(() => _selectedColor = colors[i]);
-                if (images.length > 1) _jumpToImage(i % images.length);
+                setState(() {
+                  _selectedColor = colors[i];
+                  final sizes = _sizes;
+                  if (!sizes.contains(_selectedSize)) {
+                    _selectedSize = sizes.isEmpty ? null : sizes.first;
+                  }
+                });
+                final rowImage = _rowImage(colors[i]);
+                if (rowImage == null && images.length > 1) {
+                  _jumpToImage(i % images.length);
+                }
                 _onVariantChanged();
               },
             )),
@@ -677,6 +736,17 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
                 ],
                 Text(product.title,
                     style: mkSegoe(20, weight: FontWeight.w600, height: 1.4)),
+                if (mkTagsOf(_item.raw).isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final t in mkTagsOf(_item.raw))
+                        MkTagBadge(t, fontSize: 12),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 10),
                 Wrap(
                   spacing: 10,
@@ -805,9 +875,9 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
             options: [
               for (final s in sizes)
                 MkVariantOption(
-                  s,
+                  mkAxisValueLabel(_dependentType, s),
                   formatStoreMoney(_priceForSize(s) ?? _displayPriceValue),
-                  cover,
+                  _rowImage(_selectedColor ?? '') ?? cover,
                 ),
             ],
             selected:
@@ -823,7 +893,9 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
             onPlus: isOutOfStock || _quantity >= maxQuantity
                 ? null
                 : () => _setQuantity(_quantity + 1),
-            trailing: _selectedSize ??
+            trailing: (_selectedSize == null
+                    ? null
+                    : mkAxisValueLabel(_dependentType, _selectedSize!)) ??
                 formatStoreMoney(_displayPriceValue * _quantity),
           )),
           gap,

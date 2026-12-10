@@ -6,6 +6,7 @@ import 'shared/store_shared_widgets.dart';
 import 'store_models.dart';
 import 'store_order_tracking_page.dart';
 import 'store_theme.dart';
+import 'shared/marketplace_variants.dart' show MkVariantChoiceText;
 
 class SelfStoreOrdersPage extends StatefulWidget {
   final bool showHeader;
@@ -98,6 +99,10 @@ class _SelfStoreOrdersPageState extends State<SelfStoreOrdersPage> {
             raw: Map<String, dynamic>.from(pm),
           ),
           quantity: qty.clamp(1, 99),
+          // Buyer's variant snapshot (`Order.items[].variant`).
+          variant: map['variant'] is Map
+              ? (map['variant'] as Map).map((k, v) => MapEntry(k.toString(), v))
+              : const {},
         ));
       }
     }
@@ -571,6 +576,15 @@ class _OrderSummaryCard extends StatelessWidget {
                         fontWeight: FontWeight.w800,
                       ),
                     ),
+                    if (firstLine != null &&
+                        firstLine.variantKey.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      MkVariantChoiceText(firstLine.variant,
+                          style: const TextStyle(
+                              color: Color(0xFF596174),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600)),
+                    ],
                     const SizedBox(height: 4),
                     Text(
                       _subtitle,

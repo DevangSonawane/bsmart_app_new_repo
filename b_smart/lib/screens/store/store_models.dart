@@ -8,6 +8,7 @@ import '../../api/phase2_store_api.dart';
 import '../../services/page_cache_service.dart';
 import '../../utils/current_user.dart';
 import '../../utils/url_helper.dart';
+import 'shared/marketplace_variants.dart';
 import 'shared/store_money.dart';
 
 class StoreCategory {
@@ -162,21 +163,12 @@ class StoreMockCartLine {
     );
   }
 
-  /// Stable key identifying a variant choice (color/size), '' when none.
-  String get variantKey {
-    final color = variant['color']?.toString().trim() ?? '';
-    final size = variant['size']?.toString().trim() ?? '';
-    if (color.isEmpty && size.isEmpty) return '';
-    return '$color|$size';
-  }
+  /// Composite variant key (`type:value|dependent_type:dependent_value`),
+  /// '' when none. Two variants of one product are separate lines.
+  String get variantKey => mkVariantKey(variant);
 
-  String get variantLabel {
-    final parts = [
-      variant['color']?.toString().trim() ?? '',
-      variant['size']?.toString().trim() ?? '',
-    ].where((e) => e.isNotEmpty).toList();
-    return parts.join(' · ');
-  }
+  /// "Color: Red · Size: M" (hex colours shown as names).
+  String get variantLabel => mkChoiceLabel(variant);
 
   /// Variant-specific price wins when the backend provides one.
   double get unitPrice {
@@ -320,16 +312,22 @@ class StoreMockState extends ChangeNotifier {
     Map<String, dynamic>? variant,
   }) {
     if (item.type != StoreMockItemType.product) return null;
-    final variantLimit = _stockLimitFrom(_cleanVariant(variant));
+    final clean = _cleanVariant(variant);
+    final variantLimit = _stockLimitFrom(clean);
     if (variantLimit != null) return variantLimit;
+    final rows = variantsOf(item);
+    if (clean.isNotEmpty) {
+      // Stock is per row: every dependent value shares its row's stock.
+      final row = mkRowForChoice(rows, clean);
+      if (row?.stock != null) return row!.stock;
+    }
     final itemLimit = _stockLimitFrom(item.raw);
     if (itemLimit != null) return itemLimit;
-    final variants = variantsOf(item);
-    if (variants.isEmpty) return null;
+    if (rows.isEmpty) return null;
     var total = 0;
     var sawStock = false;
-    for (final option in variants) {
-      final stock = int.tryParse(option['stock'] ?? '');
+    for (final row in rows) {
+      final stock = row.stock;
       if (stock == null) continue;
       sawStock = true;
       total += stock.clamp(0, 1 << 30).toInt();
@@ -378,48 +376,17 @@ class StoreMockState extends ChangeNotifier {
     return null;
   }
 
-  static String _variantKey(Map<String, dynamic>? variant) {
-    if (variant == null || variant.isEmpty) return '';
-    final color = variant['color']?.toString().trim() ?? '';
-    final size = variant['size']?.toString().trim() ?? '';
-    if (color.isEmpty && size.isEmpty) return '';
-    return '$color|$size';
-  }
+  static String _variantKey(Map<String, dynamic>? variant) =>
+      mkVariantKey(variant);
 
-  static Map<String, dynamic> _cleanVariant(Map<String, dynamic>? variant) {
-    if (variant == null || variant.isEmpty) return const {};
-    final cleaned = <String, dynamic>{};
-    for (final key in ['color', 'size']) {
-      final value = variant[key]?.toString().trim();
-      if (value != null && value.isNotEmpty) cleaned[key] = value;
-    }
-    // Variants carry their own price per the Phase 2 spec
-    // (`variants: [{color, size, stock_quantity, price}]`). Dropping it made
-    // a priced variant silently fall back to the product price, so the cart
-    // and checkout totals were wrong.
-    final price = variant['price'];
-    if (price is num && price > 0) {
-      cleaned['price'] = price.toDouble();
-    } else if (price is String) {
-      final parsed = double.tryParse(price.trim());
-      if (parsed != null && parsed > 0) cleaned['price'] = parsed;
-    }
-    final stock = variant['stock_quantity'];
-    if (stock is num) cleaned['stock_quantity'] = stock.toInt();
-    return cleaned;
-  }
+  /// Generic choice plus the price/stock the app keeps locally.
+  static Map<String, dynamic> _cleanVariant(Map<String, dynamic>? variant) =>
+      mkNormalizeChoice(variant, keepExtras: true);
 
   static Map<String, dynamic> _cartVariantPayload(
     Map<String, dynamic>? variant,
-  ) {
-    if (variant == null || variant.isEmpty) return const {};
-    final payload = <String, dynamic>{};
-    for (final key in const ['color', 'size']) {
-      final value = variant[key]?.toString().trim();
-      if (value != null && value.isNotEmpty) payload[key] = value;
-    }
-    return payload;
-  }
+  ) =>
+      mkCartVariantPayload(variant);
 
   void addToCart(
     StoreMockCatalogItem item, {
@@ -1077,38 +1044,9 @@ class StoreMockState extends ChangeNotifier {
   static StoreMockCatalogItem serviceFromApi(Map<String, dynamic> json) =>
       _serviceFromApi(json);
 
-  /// Variant options from a product payload, each with
-  /// `color`, `size`, `price`, `stock` strings (may be empty).
-  static List<Map<String, String>> variantsOf(StoreMockCatalogItem item) {
-    final raw = item.raw['variants'];
-    if (raw is! List) return const [];
-    final out = <Map<String, String>>[];
-    for (final entry in raw) {
-      if (entry is! Map) continue;
-      final map = entry.map((key, value) => MapEntry(key.toString(), value));
-      final color = map['color']?.toString().trim() ?? '';
-      final size = map['size']?.toString().trim() ?? '';
-      if (color.isEmpty && size.isEmpty) continue;
-      out.add({
-        'color': color,
-        'size': size,
-        'price': map['price']?.toString().trim() ?? '',
-        'stock':
-            (map['stock_quantity'] ?? map['stock'])?.toString().trim() ?? '',
-      });
-    }
-    return out;
-  }
-
-  static Set<String> colorsOf(StoreMockCatalogItem item) => variantsOf(item)
-      .map((v) => v['color'] ?? '')
-      .where((e) => e.isNotEmpty)
-      .toSet();
-
-  static Set<String> sizesOf(StoreMockCatalogItem item) => variantsOf(item)
-      .map((v) => v['size'] ?? '')
-      .where((e) => e.isNotEmpty)
-      .toSet();
+  /// Active variant rows of a product (generic or legacy payload).
+  static List<MkVariantRow> variantsOf(StoreMockCatalogItem item) =>
+      mkVariantRowsOf(item.raw);
 
   static String _id(Map<String, dynamic> json) {
     return _text(json, const ['id', '_id', 'product_id', 'service_id']);

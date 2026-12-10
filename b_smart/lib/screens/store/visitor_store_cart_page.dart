@@ -28,6 +28,7 @@ import 'visitor_product_payment_page.dart';
 import 'visitor_service_booking_flow_page.dart';
 import 'visitor_service_detail_page.dart';
 import 'shared/marketplace_font.dart';
+import 'shared/marketplace_variants.dart' show MkVariantChoiceText;
 
 class VisitorStoreCartPage extends StatefulWidget {
   final String? ownerUserId;
@@ -62,7 +63,7 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
   final _productCheckout = ProductCheckoutRunner();
 
   static String _lineKey(StoreMockCartLine line) =>
-      '${line.item.id}|${line.variantLabel}|${line.schedule}';
+      '${line.item.id}|${line.variantKey}|${line.schedule}';
 
   @override
   void initState() {
@@ -748,10 +749,6 @@ class _ProductLineCard extends StatelessWidget {
     final item = line.item;
     final store = StoreMockState.instance;
     final max = store.maxQuantityFor(item, variant: line.variant);
-    final variants = line.variantLabel
-        .split(RegExp(r'\s*[·,/|]\s*'))
-        .where((t) => t.trim().isNotEmpty)
-        .join('  •  ');
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: _cardDeco(),
@@ -784,13 +781,14 @@ class _ProductLineCard extends StatelessWidget {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: mkSegoe(16, weight: FontWeight.w600)),
-                    if (variants.isNotEmpty) ...[
+                    if (line.variantKey.isNotEmpty) ...[
                       const SizedBox(height: 4),
-                      Text(variants,
+                      MkVariantChoiceText(line.variant,
                           style: mkSegoe(12, color: const Color(0xFF555964))),
                     ],
                     const SizedBox(height: 4),
-                    Text('${formatStoreMoney(item.price)} × ${line.quantity}',
+                    Text(
+                        '${formatStoreMoney(line.unitPrice)} × ${line.quantity}',
                         style: mkSegoe(14, color: const Color(0xFF272B36))),
                   ],
                 ),

@@ -12,6 +12,7 @@ import 'shared/marketplace_detail_cards.dart';
 import 'shared/marketplace_detail_widgets.dart';
 import 'shared/marketplace_figma_home.dart';
 import 'shared/marketplace_people_section.dart';
+import 'shared/marketplace_promotions.dart';
 import 'shared/store_money.dart';
 import 'shared/store_shared_widgets.dart';
 import 'store_models.dart';
@@ -49,6 +50,9 @@ class _VisitorServiceDetailPageState extends State<VisitorServiceDetailPage> {
   @override
   void initState() {
     super.initState();
+    MkTags.instance.loadAll().then((_) {
+      if (mounted) setState(() {});
+    });
     _refreshDetail();
   }
 
@@ -384,6 +388,17 @@ class _VisitorServiceDetailPageState extends State<VisitorServiceDetailPage> {
                 ],
                 Text(item.title,
                     style: mkSegoe(20, weight: FontWeight.w600, height: 1.4)),
+                if (mkTagsOf(item.raw).isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final t in mkTagsOf(item.raw))
+                        MkTagBadge(t, fontSize: 12),
+                    ],
+                  ),
+                ],
                 const SizedBox(height: 10),
                 GestureDetector(
                   onTap: () => setState(() => _detailTab = 1),

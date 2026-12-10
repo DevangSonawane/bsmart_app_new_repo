@@ -10,6 +10,7 @@ import '../../api/phase2_store_api.dart';
 import '../../api/upload_api.dart';
 import '../../widgets/safe_network_image.dart';
 import 'publish/store_publish_ui.dart';
+import 'publish/store_variants_editor.dart' show StoreTagPicker;
 import 'service_date_overrides.dart';
 import 'store_theme.dart';
 import 'shared/store_shared_widgets.dart';
@@ -78,6 +79,9 @@ class _SelfStoreServicesManageScreenState
   bool _publishing = false;
   bool _hasVariants = false;
   bool _allowMultiple = false;
+
+  /// Admin tag names (optional, any number).
+  Set<String> _tags = {};
   bool _visible = true;
   int _mainImageIndex = 0;
   String _method = 'At customer location';
@@ -428,6 +432,20 @@ class _SelfStoreServicesManageScreenState
             controllers: _highlightControllers,
             max: _maxHighlights,
             onChanged: () => setState(() {}),
+          ),
+        ],
+      ),
+      const SizedBox(height: 14),
+      PublishSectionCard(
+        title: 'Tags',
+        subtitle: 'Optional · badges like "25% off" or "New"',
+        icon: LucideIcons.tag,
+        accent: PublishStyle.teal,
+        children: [
+          StoreTagPicker(
+            type: 'service',
+            selected: _tags,
+            onChanged: (next) => setState(() => _tags = next),
           ),
         ],
       ),
@@ -970,6 +988,7 @@ class _SelfStoreServicesManageScreenState
         'duration': _duration == _noDuration ? '' : _duration,
         'has_variants': _hasVariants,
         'allow_multiple': !_hasVariants && _allowMultiple,
+        'tags': _tags.toList(),
         'subservices': _subservices
             .where((s) =>
                 s.nameController.text.trim().isNotEmpty ||
