@@ -310,10 +310,11 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
     final trending = _trending;
     Widget scopeChip(String label, _Scope s) => GestureDetector(
           onTap: () => setState(() => _scope = s),
+          // Hug the label: `alignment` made each chip fill the row
+          // (audit 2026-12-10 "fix filter buttons").
           child: Container(
             height: 40,
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            alignment: Alignment.center,
             decoration: ShapeDecoration(
               color: _scope == s
                   ? MkColors.brand.withValues(alpha: 0.25)
@@ -323,10 +324,15 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                     color: _scope == s ? MkColors.brand : MkDetail.text2),
               ),
             ),
-            child: Text(label,
-                style: mkFont(
-                    fontSize: 14,
-                    color: _scope == s ? MkColors.brand : MkColors.ink)),
+            child: Center(
+              widthFactor: 1,
+              child: Text(label,
+                  style: mkFont(
+                      fontSize: 14,
+                      fontWeight:
+                          _scope == s ? FontWeight.w700 : FontWeight.w400,
+                      color: _scope == s ? MkColors.brand : MkColors.ink)),
+            ),
           ),
         );
     return ListView(
@@ -381,8 +387,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(q,
-                          style: mkFont(
-                              fontSize: 16, color: MkColors.ink)),
+                          style: mkFont(fontSize: 16, color: MkColors.ink)),
                     ),
                     GestureDetector(
                       onTap: () {
@@ -427,11 +432,11 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(LucideIcons.trendingUp, size: 16),
+                        const Icon(LucideIcons.trendingUp,
+                            size: 16, color: MkColors.ink),
                         const SizedBox(width: 8),
                         Text(t,
-                            style: mkFont(
-                                fontSize: 12, color: MkColors.ink)),
+                            style: mkFont(fontSize: 12, color: MkColors.ink)),
                       ],
                     ),
                   ),
@@ -532,7 +537,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                       onTap: onSeeAll,
                       child: Text('See All',
                           style: mkFont(
-                              fontSize: 14,
+                              fontSize: 16,
                               fontWeight: FontWeight.w600,
                               color: MkColors.brand)),
                     ),
@@ -540,7 +545,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
               ),
             );
         Widget row(List<StoreMockCatalogItem> list) => SizedBox(
-              height: 345,
+              height: 290,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.fromLTRB(13, 0, 13, 10),
@@ -735,14 +740,11 @@ class _SearchHeader extends StatelessWidget {
               width: 40,
               height: 40,
               alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: MkColors.brand, width: 1.5),
-              ),
+              // No ring; 24pt chevron (audit 2026-12-10).
               child: SvgPicture.asset(
                   'assets/store/marketplace/header/back.svg',
-                  width: 20,
-                  height: 20),
+                  width: 24,
+                  height: 24),
             ),
           ),
           const SizedBox(width: 10),
@@ -873,14 +875,11 @@ class _ResultsTitleHeader extends StatelessWidget {
                 width: 40,
                 height: 40,
                 alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: MkColors.brand, width: 1.5),
-                ),
+                // No ring; 24pt chevron (audit 2026-12-10).
                 child: SvgPicture.asset(
                     'assets/store/marketplace/header/back.svg',
-                    width: 20,
-                    height: 20),
+                    width: 24,
+                    height: 24),
               ),
             ),
           ),
@@ -1055,8 +1054,7 @@ class _SubcategoryStrip extends StatelessWidget {
                   Text(s.label,
                       maxLines: 2,
                       textAlign: TextAlign.center,
-                      style: mkFont(
-                          fontSize: 12, color: MkColors.ink)),
+                      style: mkFont(fontSize: 12, color: MkColors.ink)),
                 ],
               ),
             ),
@@ -1123,8 +1121,7 @@ class _FilterPill extends StatelessWidget {
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text('$badge',
-                    style: mkFont(
-                        fontSize: 12, color: Colors.white)),
+                    style: mkFont(fontSize: 12, color: Colors.white)),
               ),
             ],
             if (dropdown) ...[
@@ -1332,8 +1329,8 @@ class _FiltersPageState extends State<_FiltersPage> {
                         Padding(
                           padding: const EdgeInsets.all(16),
                           child: Text('Nothing to choose here yet.',
-                              style: mkFont(
-                                  fontSize: 14, color: MkDetail.grey)),
+                              style:
+                                  mkFont(fontSize: 14, color: MkDetail.grey)),
                         ),
                       for (final o in options)
                         InkWell(

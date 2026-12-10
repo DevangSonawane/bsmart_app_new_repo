@@ -50,8 +50,7 @@ class StoreProfileState extends ChangeNotifier {
     );
   }
 
-  bool isSelf(String? userId) =>
-      _selfId != null && userId?.trim() == _selfId;
+  bool isSelf(String? userId) => _selfId != null && userId?.trim() == _selfId;
 
   /// Loads a seller's profile once; safe to call from initState.
   Future<void> ensureLoaded(String? userId) {
@@ -97,11 +96,11 @@ class StoreProfileState extends ChangeNotifier {
       throw StateError('You need to be signed in to edit the store profile.');
     }
     final patch = const StoreProfile().toUpdateJson(
-              serviceAreas: serviceAreas,
-              languages: languages,
-              trustBadges: trustBadges,
-              storeType: storeType,
-            );
+      serviceAreas: serviceAreas,
+      languages: languages,
+      trustBadges: trustBadges,
+      storeType: storeType,
+    );
     if (patch.isEmpty) {
       throw ArgumentError('Nothing to update on the store profile.');
     }
@@ -132,9 +131,8 @@ class StoreProfileState extends ChangeNotifier {
   ) {
     final current = base ?? updated;
     return StoreProfile(
-      storeName: updated.storeName.isNotEmpty
-          ? updated.storeName
-          : current.storeName,
+      storeName:
+          updated.storeName.isNotEmpty ? updated.storeName : current.storeName,
       storeType: patch.containsKey('store_type')
           ? updated.storeType
           : (updated.storeType.isNotEmpty

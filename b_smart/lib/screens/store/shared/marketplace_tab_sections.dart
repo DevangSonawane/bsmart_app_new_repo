@@ -60,8 +60,8 @@ const mkProductPanels = <MkCategoryPanel>[
     gradient: [Color(0xFFE8AFD7), Color(0xFFFAE4F4)],
     art: 'panel_p_fashion',
     artLeft: 0,
-    artWidth: 145,
-    artHeight: 197,
+    artWidth: 166,
+    artHeight: 225,
     keywords: ['fashion', 'cloth', 'apparel', 'wear', 'footwear', 'accessor'],
   ),
   MkCategoryPanel(
@@ -70,9 +70,9 @@ const mkProductPanels = <MkCategoryPanel>[
     titleColor: Color(0xFF6B20EB),
     gradient: [Color(0xFFCEB6F7), Color(0xFFEBE3F9)],
     art: 'panel_p_beauty',
-    artLeft: 12,
-    artWidth: 140,
-    artHeight: 190,
+    artLeft: 0,
+    artWidth: 161,
+    artHeight: 218,
     keywords: ['beauty', 'makeup', 'skin', 'cosmetic', 'hair', 'care'],
   ),
   MkCategoryPanel(
@@ -82,8 +82,8 @@ const mkProductPanels = <MkCategoryPanel>[
     gradient: [Color(0xFFAFCDF5), Color(0xFFD4E4F9)],
     art: 'panel_p_electronic',
     artLeft: 0,
-    artWidth: 145,
-    artHeight: 197,
+    artWidth: 161,
+    artHeight: 219,
     keywords: ['tech', 'electronic', 'gadget', 'mobile', 'laptop', 'computer'],
   ),
   MkCategoryPanel(
@@ -92,9 +92,11 @@ const mkProductPanels = <MkCategoryPanel>[
     titleColor: Color(0xFFECB811),
     gradient: [Color(0xFFF5F5A7), Color(0xFFF9F3D4)],
     art: 'panel_p_home',
-    artLeft: 5,
-    artWidth: 172,
-    artHeight: 212,
+    // Smaller than Figma (189×233) so "Products" under the title stays
+    // readable above her head (audit 2026-12-10).
+    artLeft: 0,
+    artWidth: 160,
+    artHeight: 196,
     keywords: ['home', 'kitchen', 'decor', 'furniture', 'grocery'],
   ),
 ];
@@ -150,7 +152,7 @@ Widget _seeAll(VoidCallback onTap) => GestureDetector(
         child: Text(
           'See All',
           style: mkFont(
-            fontSize: 14,
+            fontSize: 16,
             fontWeight: FontWeight.w600,
             color: const Color(0xFFFA3F5E),
           ),
@@ -186,7 +188,8 @@ class MkCategoryPanelRow extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Container(
-            height: 284,
+            // Figma Products 849:23862: 280pt card + 16pt above and below.
+            height: 312,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               gradient: LinearGradient(
@@ -242,7 +245,7 @@ class MkCategoryPanelRow extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     child: SizedBox(
                       width: 177 * k,
-                      child: MkCompactProductCard(item: items[i - 1]),
+                      child: MkProductCard(item: items[i - 1]),
                     ),
                   );
                 },
@@ -271,8 +274,7 @@ class _PanelOffer extends StatelessWidget {
           ),
           child: Text(
             'Up to 40% OFF on',
-            style: mkFont(
-                fontSize: 12, color: const Color(0xFF272B36)),
+            style: mkFont(fontSize: 12, color: const Color(0xFF272B36)),
           ),
         ),
         FittedBox(
@@ -474,7 +476,14 @@ class _StoryTile extends StatelessWidget {
 class MkCompactGrid extends StatelessWidget {
   final List<StoreMockCatalogItem> items;
   final String? ownerUserId;
-  const MkCompactGrid({super.key, required this.items, this.ownerUserId});
+
+  /// Side inset; 0 when the parent already pads the content.
+  final double horizontalPadding;
+  const MkCompactGrid(
+      {super.key,
+      required this.items,
+      this.ownerUserId,
+      this.horizontalPadding = 16});
 
   @override
   Widget build(BuildContext context) {
@@ -485,8 +494,7 @@ class MkCompactGrid extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child:
-                MkProductCard(item: items[i], ownerUserId: ownerUserId),
+            child: MkProductCard(item: items[i], ownerUserId: ownerUserId),
           ),
           const SizedBox(width: 16),
           Expanded(
@@ -498,7 +506,7 @@ class MkCompactGrid extends StatelessWidget {
       ));
     }
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
       child: Column(children: rows),
     );
   }

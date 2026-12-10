@@ -19,7 +19,6 @@ class SelfStoreOrdersPage extends StatefulWidget {
   State<SelfStoreOrdersPage> createState() => _SelfStoreOrdersPageState();
 }
 
-
 enum _OrderMode { buy, sell }
 
 typedef _SelfOrder = StoreMockOrder;
@@ -213,9 +212,8 @@ class _SelfStoreOrdersPageState extends State<SelfStoreOrdersPage> {
         final error = !loading && liveOrders.isEmpty
             ? StoreMockState.instance.lastError
             : null;
-        final topInset = widget.showHeader
-            ? 12.0
-            : MediaQuery.of(context).padding.top + 12;
+        final topInset =
+            widget.showHeader ? 12.0 : MediaQuery.of(context).padding.top + 12;
         return SliverList.list(
           children: [
             Padding(
@@ -231,8 +229,7 @@ class _SelfStoreOrdersPageState extends State<SelfStoreOrdersPage> {
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF0B1030)
-                          .withValues(alpha: 0.3),
+                      color: const Color(0xFF0B1030).withValues(alpha: 0.3),
                       blurRadius: 20,
                       offset: const Offset(0, 8),
                     ),
@@ -434,25 +431,20 @@ class _OrderModeTab extends StatelessWidget {
             Icon(
               icon,
               size: 16,
-              color: selected
-                  ? Colors.white
-                  : const Color(0xFF9AA3C7),
+              color: selected ? Colors.white : const Color(0xFF9AA3C7),
             ),
             const SizedBox(width: 7),
             Text(
               label,
               style: TextStyle(
-                color: selected
-                    ? Colors.white
-                    : const Color(0xFF9AA3C7),
+                color: selected ? Colors.white : const Color(0xFF9AA3C7),
                 fontSize: 13,
                 fontWeight: FontWeight.w900,
               ),
             ),
             const SizedBox(width: 7),
             Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
               decoration: BoxDecoration(
                 color: selected
                     ? Colors.white.withValues(alpha: 0.22)
@@ -462,9 +454,7 @@ class _OrderModeTab extends StatelessWidget {
               child: Text(
                 '$count',
                 style: TextStyle(
-                  color: selected
-                      ? Colors.white
-                      : const Color(0xFF9AA3C7),
+                  color: selected ? Colors.white : const Color(0xFF9AA3C7),
                   fontSize: 11,
                   fontWeight: FontWeight.w900,
                 ),
@@ -642,23 +632,23 @@ class _StatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, fg) = switch (status) {
-            StoreMockOrderStatus.newOrder => (
-                const Color(0xFFE9F6F5),
-                const Color(0xFF078D92)
-              ),
-            StoreMockOrderStatus.processing => (
-                const Color(0xFFFFF3E6),
-                const Color(0xFFB26A00)
-              ),
-            StoreMockOrderStatus.shipped => (
-                const Color(0xFFEAF3FF),
-                const Color(0xFF2442B5)
-              ),
-            StoreMockOrderStatus.completed => (
-                const Color(0xFFE9F8E6),
-                const Color(0xFF047C58)
-              ),
-          };
+      StoreMockOrderStatus.newOrder => (
+          const Color(0xFFE9F6F5),
+          const Color(0xFF078D92)
+        ),
+      StoreMockOrderStatus.processing => (
+          const Color(0xFFFFF3E6),
+          const Color(0xFFB26A00)
+        ),
+      StoreMockOrderStatus.shipped => (
+          const Color(0xFFEAF3FF),
+          const Color(0xFF2442B5)
+        ),
+      StoreMockOrderStatus.completed => (
+          const Color(0xFFE9F8E6),
+          const Color(0xFF047C58)
+        ),
+    };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(

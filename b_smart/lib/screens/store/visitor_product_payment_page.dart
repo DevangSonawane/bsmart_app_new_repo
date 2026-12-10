@@ -1136,8 +1136,8 @@ class VisitorProductPurchaseSuccessPage extends StatelessWidget {
               height: 70,
               decoration: const BoxDecoration(
                   color: MkColors.brand, shape: BoxShape.circle),
-              child: const Icon(LucideIcons.check,
-                  size: 36, color: Colors.white),
+              child:
+                  const Icon(LucideIcons.check, size: 36, color: Colors.white),
             ),
           ),
           const SizedBox(height: 16),
@@ -1198,8 +1198,8 @@ class VisitorProductPurchaseSuccessPage extends StatelessWidget {
                                   Text(l.item.title,
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: mkSegoe(16,
-                                          weight: FontWeight.w600)),
+                                      style:
+                                          mkSegoe(16, weight: FontWeight.w600)),
                                   const SizedBox(height: 4),
                                   Text(
                                       '${formatStoreMoney(l.item.price)} × ${l.quantity}',
@@ -1208,9 +1208,7 @@ class VisitorProductPurchaseSuccessPage extends StatelessWidget {
                                 ],
                               ),
                             ),
-                            Text(
-                                formatStoreMoney(
-                                    l.item.price * l.quantity),
+                            Text(formatStoreMoney(l.item.price * l.quantity),
                                 style: mkSegoe(18, weight: FontWeight.w600)),
                           ],
                         ),

@@ -100,8 +100,9 @@ class _VisitorServiceBookingFlowPageState
   }
 
   List<_BookingDate> get _visibleDates {
+    // 10 days in the strip (audit 2026-12-10 asked for 5 more).
     return List.generate(
-      5,
+      10,
       (index) => _BookingDate(_dateWindowStart.add(Duration(days: index))),
     );
   }
@@ -455,7 +456,8 @@ class _VisitorServiceBookingFlowPageState
     ));
     // Services join products in the redesigned cart (Figma "My cart").
     Navigator.of(context).pushReplacement(MaterialPageRoute(
-        builder: (_) => const VisitorStoreCartScreen(showContinueShopping: true)));
+        builder: (_) =>
+            const VisitorStoreCartScreen(showContinueShopping: true)));
   }
 
   /// Converts "10:00 AM" to {"start": "10:00", "end": "12:00"} (2h default).
@@ -686,8 +688,7 @@ class _VisitorServiceBookingFlowPageState
                           children: [
                             Expanded(
                               child: Text('Selected Service ($count)',
-                                  style:
-                                      mkSegoe(18, weight: FontWeight.w600)),
+                                  style: mkSegoe(18, weight: FontWeight.w600)),
                             ),
                             GestureDetector(
                               onTap: () => Navigator.of(context).maybePop(),
@@ -770,8 +771,7 @@ class _VisitorServiceBookingFlowPageState
                             child: Text(
                               _bookingError ??
                                   'Pick a date and time to book or add this to your cart',
-                              style: mkFont(
-                                  fontSize: 14, color: MkColors.ink),
+                              style: mkFont(fontSize: 14, color: MkColors.ink),
                             ),
                           ),
                         ],
@@ -790,17 +790,11 @@ class _VisitorServiceBookingFlowPageState
                           Text(_estimatedTotalLabel,
                               style: mkFont(
                                   fontSize: 18,
-                                  fontWeight: FontWeight.w500,
+                                  fontWeight: FontWeight.w700,
                                   color: MkColors.ink)),
                         ],
                       ),
                       const Spacer(),
-                      SizedBox(
-                        width: 121,
-                        child:
-                            MkPrimaryButton(label: 'Book Now', onTap: _bookNow),
-                      ),
-                      const SizedBox(width: 10),
                       SizedBox(
                         width: 130,
                         child: MkPrimaryButton(
@@ -808,6 +802,12 @@ class _VisitorServiceBookingFlowPageState
                           outlined: true,
                           onTap: _addToServiceCart,
                         ),
+                      ),
+                      const SizedBox(width: 10),
+                      SizedBox(
+                        width: 121,
+                        child:
+                            MkPrimaryButton(label: 'Book Now', onTap: _bookNow),
                       ),
                     ],
                   ),
@@ -2343,7 +2343,11 @@ class _MkSelectedServiceTile extends StatelessWidget {
                     for (final (i, m) in meta.indexed) ...[
                       if (i > 0) dot,
                       Text(m,
+                          // Price in bold (audit 2026-12-10).
                           style: mkSegoe(14,
+                              weight: i == 0 && price.isNotEmpty
+                                  ? FontWeight.w700
+                                  : FontWeight.w400,
                               color: i == 0 && price.isNotEmpty
                                   ? Colors.black
                                   : const Color(0xFF272B36))),
@@ -2357,18 +2361,26 @@ class _MkSelectedServiceTile extends StatelessWidget {
             Semantics(
               button: true,
               label: 'Remove $title',
+              // 24pt control with a 40pt touch area (audit 2026-12-10).
               child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: onRemove,
-                child: Container(
+                child: SizedBox(
                   width: 40,
                   height: 40,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                      color: Color(0xFFF1F5F5), shape: BoxShape.circle),
-                  child: SvgPicture.asset(
-                      'assets/store/marketplace/detail/cross_brand.svg',
-                      width: 20,
-                      height: 20),
+                  child: Center(
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                          color: Color(0xFFF1F5F5), shape: BoxShape.circle),
+                      child: SvgPicture.asset(
+                          'assets/store/marketplace/detail/cross_brand.svg',
+                          width: 14,
+                          height: 14),
+                    ),
+                  ),
                 ),
               ),
             ),

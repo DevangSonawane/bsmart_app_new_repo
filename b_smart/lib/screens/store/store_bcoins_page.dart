@@ -169,15 +169,13 @@ class _StoreBCoinsPageState extends State<StoreBCoinsPage> {
                               ? null
                               : () {
                                   _activeFraction = null;
-                                  _setCoins(
-                                      selected - _coinStep, balance);
+                                  _setCoins(selected - _coinStep, balance);
                                 },
                           onPlus: isLoading || selected >= maxCoins
                               ? null
                               : () {
                                   _activeFraction = null;
-                                  _setCoins(
-                                      selected + _coinStep, balance);
+                                  _setCoins(selected + _coinStep, balance);
                                 },
                           onSliderChanged: isLoading || maxCoins <= 0
                               ? null
@@ -196,8 +194,7 @@ class _StoreBCoinsPageState extends State<StoreBCoinsPage> {
                               : (fraction) {
                                   _activeFraction = fraction;
                                   _setCoins(
-                                      (maxCoins * fraction).round(),
-                                      balance);
+                                      (maxCoins * fraction).round(), balance);
                                 },
                           coinsText: _coins,
                         ),
@@ -380,8 +377,8 @@ class _BalanceCard extends StatelessWidget {
                               width: 38,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation(
-                                    Color(0xFFF5B301)),
+                                valueColor:
+                                    AlwaysStoppedAnimation(Color(0xFFF5B301)),
                               ),
                             )
                           : FittedBox(
@@ -515,19 +512,16 @@ class _ApplyCard extends StatelessWidget {
               ])
                 Expanded(
                   child: Padding(
-                    padding: EdgeInsets.only(
-                        right: entry.$1 == 'MAX' ? 0 : 8),
+                    padding: EdgeInsets.only(right: entry.$1 == 'MAX' ? 0 : 8),
                     child: Builder(
                       builder: (context) {
-                        final isActive =
-                            activeFraction == entry.$2;
+                        final isActive = activeFraction == entry.$2;
                         return OutlinedButton(
                           onPressed: maxCoins <= 0
                               ? null
                               : () => onFraction?.call(entry.$2),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor:
-                                BStoreColors.textPrimary,
+                            foregroundColor: BStoreColors.textPrimary,
                             backgroundColor: isActive
                                 ? const Color(0xFFFFF3D1)
                                 : Colors.white,
@@ -538,14 +532,11 @@ class _ApplyCard extends StatelessWidget {
                               width: isActive ? 1.6 : 1,
                             ),
                             overlayColor:
-                                const Color(0xFFF5B301)
-                                    .withValues(alpha: 0.15),
+                                const Color(0xFFF5B301).withValues(alpha: 0.15),
                             shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                            padding: const EdgeInsets.symmetric(
-                                vertical: 10),
+                            padding: const EdgeInsets.symmetric(vertical: 10),
                             textStyle: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w900,
@@ -584,11 +575,9 @@ class _ApplyCard extends StatelessWidget {
                 activeTrackColor: const Color(0xFFF5B301),
                 inactiveTrackColor: const Color(0xFFF0E3BE),
                 thumbColor: const Color(0xFFE87822),
-                overlayColor: const Color(0xFFF5B301)
-                    .withValues(alpha: 0.18),
+                overlayColor: const Color(0xFFF5B301).withValues(alpha: 0.18),
                 trackHeight: 6,
-                thumbShape:
-                    const RoundSliderThumbShape(enabledThumbRadius: 11),
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 11),
               ),
               child: Slider(
                 min: 0,
@@ -854,8 +843,7 @@ class _ApplyButton extends StatelessWidget {
             ),
             child: Text(
               'Apply ${coinsText(coins)} bCoins',
-              style: const TextStyle(
-                  fontSize: 15, fontWeight: FontWeight.w900),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
             ),
           ),
         ),

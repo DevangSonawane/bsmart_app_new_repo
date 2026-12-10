@@ -53,16 +53,11 @@ class MkTopBar extends StatelessWidget {
                     width: 40,
                     height: 40,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                          color: const Color(0xFFFA3F5E), width: 1.5),
-                    ),
+                    // No ring; 24pt chevron (audit 2026-12-10).
                     child: SvgPicture.asset(
                         'assets/store/marketplace/header/back.svg',
-                        width: 20,
-                        height: 20),
+                        width: 24,
+                        height: 24),
                   ),
                 ),
               ),
@@ -367,8 +362,7 @@ TextStyle _segoe(double size,
         {FontWeight weight = FontWeight.w400,
         Color color = Colors.black,
         double? height}) =>
-    mkFont(
-        fontSize: size, fontWeight: weight, color: color, height: height);
+    mkFont(fontSize: size, fontWeight: weight, color: color, height: height);
 
 /// Figma "Creator store" profile card (node 769:11776).
 class _ProfileCard extends StatelessWidget {
@@ -506,20 +500,24 @@ class _ProfileCard extends StatelessWidget {
                   runSpacing: 8,
                   children: [
                     for (final t in tags)
+                      // No `alignment` here: it made every tag fill the row
+                      // (audit 2026-12-10 "fix labels").
                       Container(
                         height: 28,
                         padding: const EdgeInsets.symmetric(horizontal: 8),
-                        alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: const Color(0xFFF4E3AA),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text(
-                          t,
-                          style: mkFont(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                            color: const Color(0xFF564003),
+                        child: Center(
+                          widthFactor: 1,
+                          child: Text(
+                            t,
+                            style: mkFont(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w500,
+                              color: const Color(0xFF564003),
+                            ),
                           ),
                         ),
                       ),
@@ -533,82 +531,91 @@ class _ProfileCard extends StatelessWidget {
                 rating: creator.rating,
                 reviews: creator.reviews,
               ),
-              if (onEdit == null) ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _CardButton(
-                        label: following ? 'Following' : 'Follow',
-                        icon: following
-                            ? const Icon(Icons.check_rounded,
-                                size: 20, color: Colors.white)
-                            : SvgPicture.asset('$_creatorIcons/follow_plus.svg',
-                                width: 20, height: 20),
-                        filled: true,
-                        onTap: onFollow,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _CardButton(
-                        label: 'Message',
-                        icon: chatBusy
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: MkColors.brand),
-                              )
-                            : SvgPicture.asset('$_creatorIcons/message.svg',
-                                width: 16.08, height: 15.49),
-                        filled: false,
-                        onTap: chatBusy ? null : onMessage,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
             ],
           ),
           Positioned(
             right: 0,
             top: 0,
             child: onEdit != null
-                ? Material(
-                    color: Colors.white,
-                    shape: const StadiumBorder(),
-                    child: InkWell(
-                      customBorder: const StadiumBorder(),
-                      onTap: onEdit,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 9),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text('Edit',
-                                style: mkFont(
-                                    fontSize: 16, color: MkColors.ink)),
-                            const SizedBox(width: 8),
-                            const Icon(LucideIcons.squarePen, size: 18),
-                          ],
-                        ),
+                // Figma Preview Store: brand "Edit" + pen, no pill.
+                ? InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: onEdit,
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Edit',
+                              style:
+                                  mkFont(fontSize: 16, color: MkColors.brand)),
+                          const SizedBox(width: 8),
+                          const Icon(LucideIcons.squarePen,
+                              size: 20, color: MkColors.brand),
+                        ],
                       ),
                     ),
                   )
-                : MkRoundIconButton(
-                    icon: Icons.favorite_border_rounded,
-                    activeIcon: Icons.favorite_rounded,
-                    active: following,
-                    transparent: true,
-                    onTap: onFollow,
+                // Figma Creator store: chat + heart icons replace the
+                // Follow / Message buttons (audit 2026-12-10).
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _CardIcon(
+                        label: 'Message',
+                        onTap: chatBusy ? null : onMessage,
+                        child: chatBusy
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: MkColors.brand),
+                              )
+                            : SvgPicture.asset('$_creatorIcons/message.svg',
+                                width: 20, height: 19.3),
+                      ),
+                      _CardIcon(
+                        label: following ? 'Unfollow' : 'Follow',
+                        onTap: onFollow,
+                        child: Icon(
+                          following
+                              ? Icons.favorite_rounded
+                              : Icons.favorite_border_rounded,
+                          size: 24,
+                          color: MkColors.brand,
+                        ),
+                      ),
+                    ],
                   ),
           ),
         ],
       ),
     );
   }
+}
+
+/// Bare 24pt icon with a 40pt touch target (profile card corner actions).
+class _CardIcon extends StatelessWidget {
+  final String label;
+  final VoidCallback? onTap;
+  final Widget child;
+  const _CardIcon(
+      {required this.label, required this.onTap, required this.child});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 20,
+          child: SizedBox(
+            width: 40,
+            height: 40,
+            child: Center(child: child),
+          ),
+        ),
+      );
 }
 
 class _StatsRow extends StatelessWidget {
@@ -625,7 +632,8 @@ class _StatsRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = _segoe(16,
+    // +2pt on the red figures (audit 2026-12-10).
+    final value = _segoe(18,
         weight: FontWeight.w700, color: const Color(0xFFE53A56), height: 1.45);
     final label = _segoe(12, color: const Color(0xFF272B36), height: 1.45);
     Widget cell(Widget top, String caption) => Expanded(
@@ -683,54 +691,6 @@ class _StatsRow extends StatelessWidget {
   }
 }
 
-/// Figma "Button" M (48pt): filled pink or 1.5pt pink outline, label + icon.
-class _CardButton extends StatelessWidget {
-  final String label;
-  final Widget icon;
-  final bool filled;
-  final VoidCallback? onTap;
-  const _CardButton({
-    required this.label,
-    required this.icon,
-    required this.filled,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: filled ? MkColors.brand : Colors.transparent,
-      shape: StadiumBorder(
-        side: filled
-            ? BorderSide.none
-            : const BorderSide(color: MkColors.brand, width: 1.5),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const StadiumBorder(),
-        child: SizedBox(
-          height: 48,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: mkFont(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                  color: filled ? Colors.white : MkColors.brand,
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(width: 20, height: 20, child: Center(child: icon)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// "Most Viewed Stories": the creator's reels by view count (Figma 963:26289).
 class _MostViewedStories extends StatelessWidget {
   final List<FeedPost> reels;
@@ -759,8 +719,8 @@ class _MostViewedStories extends StatelessWidget {
                     child: Text(
                       'See All',
                       style: mkFont(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
                           color: MkColors.brand),
                     ),
                   ),
@@ -888,8 +848,8 @@ class _ListingSegments extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: mkFont(
-                      fontSize: 16,
-                      fontWeight: on ? FontWeight.w500 : FontWeight.w400,
+                      fontSize: 14,
+                      fontWeight: on ? FontWeight.w600 : FontWeight.w400,
                       color: on ? Colors.white : const Color(0xFF272B36),
                     ),
                   ),

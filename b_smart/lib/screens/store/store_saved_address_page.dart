@@ -1,8 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:geocoding/geocoding.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import 'shared/marketplace_creator_page.dart';
@@ -16,8 +14,8 @@ import 'shared/marketplace_font.dart';
 /// Saved addresses (Figma "Address" / "Select Location").
 ///
 /// Manage mode (default): default + other addresses with edit/delete.
-/// Select mode (`selectMode: true`): search, current location and a radio
-/// list; picking returns the [ShipAddress] via `Navigator.pop` (checkout and
+/// Select mode (`selectMode: true`, Figma "Location"): the same cards; tapping
+/// one returns the [ShipAddress] via `Navigator.pop` (checkout and
 /// service booking).
 class StoreSavedAddressPage extends StatefulWidget {
   final bool selectMode;
@@ -29,9 +27,6 @@ class StoreSavedAddressPage extends StatefulWidget {
 }
 
 class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
-  String _query = '';
-  bool _locating = false;
-
   @override
   void initState() {
     super.initState();
@@ -107,93 +102,40 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
     }
   }
 
-  /// Reads the device location and opens the form pre-filled with it.
-  Future<void> _useCurrentLocation() async {
-    if (_locating) return;
-    setState(() => _locating = true);
-    try {
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        throw Exception('Location permission denied');
-      }
-      final pos = await Geolocator.getCurrentPosition();
-      final places =
-          await placemarkFromCoordinates(pos.latitude, pos.longitude);
-      final p = places.isEmpty ? null : places.first;
-      if (!mounted) return;
-      await _openForm(
-        initial: ShipAddress(
-          id: '',
-          label: 'Home',
-          name: '',
-          phone: '',
-          line1: [p?.street, p?.subLocality]
-              .where((e) => (e ?? '').trim().isNotEmpty)
-              .join(', '),
-          city: p?.locality ?? '',
-          state: p?.administrativeArea ?? '',
-          pincode: p?.postalCode ?? '',
-          isDefault: false,
-        ),
-      );
-    } catch (_) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Couldn't get your current location.")),
-      );
-    } finally {
-      if (mounted) setState(() => _locating = false);
-    }
-  }
-
-  bool _matches(ShipAddress a) {
-    if (_query.isEmpty) return true;
-    final q = _query.toLowerCase();
-    return [a.label, a.name, a.line1, a.city, a.state, a.pincode]
-        .any((f) => f.toLowerCase().contains(q));
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: MkDetail.pageBg,
       // Figma "Address": add button pinned at the bottom (manage mode).
-      bottomNavigationBar: widget.selectMode
-          ? null
-          : AnimatedBuilder(
-              animation: StoreAddressBook.instance,
-              builder: (context, _) => StoreAddressBook.instance.addresses
-                      .isEmpty
-                  ? const SizedBox.shrink()
-                  : Container(
-                      padding: EdgeInsets.fromLTRB(16, 8, 16,
-                          MediaQuery.paddingOf(context).bottom + 8),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        boxShadow: [
-                          BoxShadow(color: Color(0x33000000), blurRadius: 5)
-                        ],
-                      ),
-                      child: MkPrimaryButton(
-                        label: 'Add more address',
-                        icon: LucideIcons.plus,
-                        onTap: () => _openForm(),
-                      ),
-                    ),
-            ),
+      bottomNavigationBar: AnimatedBuilder(
+        animation: StoreAddressBook.instance,
+        builder: (context, _) => StoreAddressBook.instance.addresses.isEmpty
+            ? const SizedBox.shrink()
+            : Container(
+                padding: EdgeInsets.fromLTRB(
+                    16, 8, 16, MediaQuery.paddingOf(context).bottom + 8),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  boxShadow: [
+                    BoxShadow(color: Color(0x33000000), blurRadius: 5)
+                  ],
+                ),
+                child: MkPrimaryButton(
+                  label: 'Add more address',
+                  icon: LucideIcons.plus,
+                  onTap: () => _openForm(),
+                ),
+              ),
+      ),
       body: Column(
         children: [
-          MkTopBar(title: widget.selectMode ? 'Select Location' : 'Address'),
+          MkTopBar(title: widget.selectMode ? 'Location' : 'Address'),
           Expanded(
             child: AnimatedBuilder(
               animation: StoreAddressBook.instance,
               builder: (context, _) {
                 final book = StoreAddressBook.instance;
-                final all = book.addresses.where(_matches).toList();
+                final all = book.addresses.toList();
                 final selectedId = book.selected?.id;
                 Widget body;
                 if (book.loading && book.addresses.isEmpty) {
@@ -220,64 +162,54 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
                     body:
                         'Add a delivery address so you can check out without typing it every time.',
                   );
-                } else if (widget.selectMode) {
-                  body = Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text('Saved Addresses',
-                          style: mkSegoe(18, weight: FontWeight.w600)),
-                      const SizedBox(height: 16),
-                      for (final a in all) ...[
-                        _AddressCard(
-                          address: a,
-                          selected: a.id == selectedId,
-                          compactActions: true,
-                          onTap: () {
-                            book.select(a.id);
-                            Navigator.of(context).pop(a);
-                          },
-                          onEdit: () => _openForm(initial: a),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                    ],
-                  );
                 } else {
+                  // Figma "Change address" / Location (1248:23715): the
+                  // same Default / Other layout in both modes; picking for
+                  // checkout or booking selects and returns (audit
+                  // 2026-12-10 replaced the old "Select Location" list).
                   final def = book.addresses.where((a) => a.isDefault).toList();
                   final defaultAddress =
                       def.isNotEmpty ? def.first : book.addresses.first;
                   final others =
                       all.where((a) => a.id != defaultAddress.id).toList();
+                  final pick = widget.selectMode;
+                  bool isOn(ShipAddress a) =>
+                      pick ? a.id == selectedId : a.id == defaultAddress.id;
+                  VoidCallback? tapFor(ShipAddress a) {
+                    if (pick) {
+                      return () {
+                        book.select(a.id);
+                        Navigator.of(context).pop(a);
+                      };
+                    }
+                    if (a.id == defaultAddress.id) {
+                      return () => book.select(a.id);
+                    }
+                    return book.saving ? null : () => _setDefault(a);
+                  }
+
+                  Widget card(ShipAddress a) => _AddressCard(
+                        address: a,
+                        selected: isOn(a),
+                        highlighted: isOn(a),
+                        onTap: tapFor(a),
+                        onEdit: () => _openForm(initial: a),
+                        onDelete: book.saving ? null : () => _confirmDelete(a),
+                      );
                   body = Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text('Default Address',
                           style: mkSegoe(18, weight: FontWeight.w600)),
                       const SizedBox(height: 16),
-                      _AddressCard(
-                        address: defaultAddress,
-                        selected: true,
-                        highlighted: true,
-                        onTap: () => book.select(defaultAddress.id),
-                        onEdit: () => _openForm(initial: defaultAddress),
-                        onDelete: book.saving
-                            ? null
-                            : () => _confirmDelete(defaultAddress),
-                      ),
+                      card(defaultAddress),
                       if (others.isNotEmpty) ...[
                         const SizedBox(height: 24),
                         Text('Other Address',
                             style: mkSegoe(18, weight: FontWeight.w600)),
                         const SizedBox(height: 16),
                         for (final a in others) ...[
-                          _AddressCard(
-                            address: a,
-                            selected: false,
-                            onTap: book.saving ? null : () => _setDefault(a),
-                            onEdit: () => _openForm(initial: a),
-                            onDelete:
-                                book.saving ? null : () => _confirmDelete(a),
-                          ),
+                          card(a),
                           const SizedBox(height: 16),
                         ],
                       ],
@@ -288,77 +220,8 @@ class _StoreSavedAddressPageState extends State<StoreSavedAddressPage> {
                   padding: EdgeInsets.fromLTRB(
                       16, 24, 16, MediaQuery.of(context).padding.bottom + 24),
                   children: [
-                    if (widget.selectMode) ...[
-                      Container(
-                        height: 52,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(8),
-                          boxShadow: const [
-                            BoxShadow(color: Color(0x1A000000), blurRadius: 8),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(LucideIcons.search,
-                                size: 22, color: MkColors.ink),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: TextField(
-                                onChanged: (v) =>
-                                    setState(() => _query = v.trim()),
-                                style: mkFont(fontSize: 14),
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  filled: false,
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  contentPadding: EdgeInsets.zero,
-                                  hintText: 'Search Location',
-                                  hintStyle: mkFont(
-                                      fontSize: 14, color: MkDetail.text2),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      GestureDetector(
-                        onTap: _useCurrentLocation,
-                        child: Container(
-                          height: 50,
-                          padding: const EdgeInsets.symmetric(horizontal: 9),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(4),
-                            border: Border.all(color: MkColors.brand),
-                          ),
-                          child: Row(
-                            children: [
-                              _locating
-                                  ? const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          color: MkColors.brand))
-                                  : const Icon(LucideIcons.locateFixed,
-                                      size: 22, color: MkColors.brand),
-                              const SizedBox(width: 9),
-                              Text('Use my current location',
-                                  style: mkFont(
-                                      fontSize: 14, color: MkColors.brand)),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                    ],
                     body,
-                    if (widget.selectMode || book.addresses.isEmpty) ...[
+                    if (book.addresses.isEmpty) ...[
                       const SizedBox(height: 8),
                       _AddMore(onTap: () => _openForm()),
                     ],
@@ -386,8 +249,7 @@ class _AddMore extends StatelessWidget {
               padding: EdgeInsets.zero, foregroundColor: MkColors.brand),
           icon: const Icon(LucideIcons.plus, size: 22),
           label: Text('Add more address',
-              style: mkFont(
-                  fontSize: 14, fontWeight: FontWeight.w500)),
+              style: mkFont(fontSize: 14, fontWeight: FontWeight.w500)),
         ),
       );
 }
@@ -396,7 +258,6 @@ class _AddressCard extends StatelessWidget {
   final ShipAddress address;
   final bool selected;
   final bool highlighted;
-  final bool compactActions;
   final VoidCallback? onTap;
   final VoidCallback onEdit;
   final VoidCallback? onDelete;
@@ -407,7 +268,6 @@ class _AddressCard extends StatelessWidget {
     required this.onEdit,
     this.onDelete,
     this.highlighted = false,
-    this.compactActions = false,
   });
 
   @override
@@ -465,28 +325,10 @@ class _AddressCard extends StatelessWidget {
                   child: Text(address.label,
                       style: mkSegoe(18, weight: FontWeight.w600)),
                 ),
-                if (compactActions)
-                  GestureDetector(
-                    onTap: onEdit,
-                    child: Row(
-                      children: [
-                        Text('Edit',
-                            style: mkFont(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                                color: MkColors.ink)),
-                        const SizedBox(width: 8),
-                        const Icon(LucideIcons.squarePen,
-                            size: 20, color: MkColors.ink),
-                      ],
-                    ),
-                  )
-                else ...[
-                  circle(LucideIcons.squarePen, onEdit, MkColors.ink),
-                  if (onDelete != null) ...[
-                    const SizedBox(width: 16),
-                    circle(LucideIcons.trash2, onDelete, MkColors.brand),
-                  ],
+                circle(LucideIcons.squarePen, onEdit, MkColors.ink),
+                if (onDelete != null) ...[
+                  const SizedBox(width: 16),
+                  circle(LucideIcons.trash2, onDelete, MkColors.brand),
                 ],
               ],
             ),
@@ -502,14 +344,13 @@ class _AddressCard extends StatelessWidget {
                         .join(', ') +
                     (address.pincode.isEmpty ? '' : ' - ${address.pincode}'),
                 style: muted),
-            if (!compactActions && address.phone.isNotEmpty) ...[
+            if (address.phone.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text.rich(TextSpan(children: [
                 TextSpan(text: 'Mobile: ', style: muted),
                 TextSpan(
                     text: address.phone,
-                    style:
-                        mkFont(fontSize: 14, color: MkColors.ink)),
+                    style: mkFont(fontSize: 14, color: MkColors.ink)),
               ])),
             ],
           ],
@@ -621,7 +462,7 @@ class _AddressFormSheetState extends State<_AddressFormSheet> {
         hintText: hint,
         hintStyle: mkFont(fontSize: 16, color: MkDetail.text2),
         filled: true,
-        fillColor: const Color(0xFFE1E7E7),
+        fillColor: const Color(0xFFF1F5F5),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 10, vertical: 18),
         border: OutlineInputBorder(

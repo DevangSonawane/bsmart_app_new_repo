@@ -39,7 +39,9 @@ class MkCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(8),
-    this.shadowBlur = 5,
+    // One soft shadow on every detail block, the one the colour selection
+    // card had (audit 2026-12-10).
+    this.shadowBlur = 2.5,
   });
 
   @override
@@ -78,7 +80,6 @@ class MkThumbStripCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MkCard(
-      shadowBlur: 2.5,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -89,8 +90,7 @@ class MkThumbStripCard extends StatelessWidget {
                     text: '$label: ',
                     style: mkSegoe(12,
                         color: const Color(0xFF272B36), height: 1.4)),
-                TextSpan(
-                    text: value ?? '', style: mkSegoe(12, height: 1.4)),
+                TextSpan(text: value ?? '', style: mkSegoe(12, height: 1.4)),
               ]),
             ),
             const SizedBox(height: 8),
@@ -216,7 +216,6 @@ class MkVariantCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MkCard(
-      shadowBlur: 2.5,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -438,9 +437,7 @@ class MkDeliveryCard extends StatelessWidget {
                     for (var i = 0; i < badges.length; i++) ...[
                       if (i > 0) ...[
                         const VerticalDivider(
-                            width: 1,
-                            thickness: 1,
-                            color: Color(0xFFC5CAD7)),
+                            width: 1, thickness: 1, color: Color(0xFFC5CAD7)),
                         const SizedBox(width: 8),
                       ],
                       Expanded(
@@ -534,9 +531,8 @@ class MkStickyActionBar extends StatelessWidget {
         child: Material(
           color: filled ? color : Colors.white,
           shape: StadiumBorder(
-            side: filled
-                ? BorderSide.none
-                : BorderSide(color: color, width: 1.5),
+            side:
+                filled ? BorderSide.none : BorderSide(color: color, width: 1.5),
           ),
           child: InkWell(
             onTap: onTap,
@@ -584,6 +580,7 @@ class MkStickyActionBar extends StatelessWidget {
 /// progress track (Figma "Product details" + "Service details" heroes).
 class MkDetailGallery extends StatelessWidget {
   final List<String> images;
+
   /// Null hides the wishlist heart (services have no wishlist).
   final String? productId;
   final IconData placeholderIcon;
@@ -592,7 +589,8 @@ class MkDetailGallery extends StatelessWidget {
   final ValueChanged<int> onPageChanged;
   final VoidCallback onBack;
   final VoidCallback onShare;
-  const MkDetailGallery({super.key,
+  const MkDetailGallery({
+    super.key,
     required this.images,
     this.productId,
     this.placeholderIcon = LucideIcons.package,
@@ -621,98 +619,102 @@ class MkDetailGallery extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final count = images.isEmpty ? 1 : images.length;
-    return SizedBox(
-      height: 360,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: images.isEmpty
-                ? StoreItemImage(
-                    imageUrl: '',
-                    icon: placeholderIcon,
-                    fit: BoxFit.cover,
-                  )
-                : PageView.builder(
-                    controller: controller,
-                    itemCount: images.length,
-                    onPageChanged: onPageChanged,
-                    itemBuilder: (context, i) => StoreItemImage(
-                      imageUrl: images[i],
+    // Figma 992:28300 hero: 8pt bottom-left / bottom-right corners.
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(8)),
+      child: SizedBox(
+        height: 360,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: images.isEmpty
+                  ? StoreItemImage(
+                      imageUrl: '',
                       icon: placeholderIcon,
                       fit: BoxFit.cover,
-                      debugLabel: 'mk-detail-gallery',
+                    )
+                  : PageView.builder(
+                      controller: controller,
+                      itemCount: images.length,
+                      onPageChanged: onPageChanged,
+                      itemBuilder: (context, i) => StoreItemImage(
+                        imageUrl: images[i],
+                        icon: placeholderIcon,
+                        fit: BoxFit.cover,
+                        debugLabel: 'mk-detail-gallery',
+                      ),
                     ),
-                  ),
-          ),
-          Positioned(
-            left: 16,
-            top: 16,
-            child: Semantics(
-              button: true,
-              label: 'Back',
-              child: _circle(
-                SvgPicture.asset('assets/store/marketplace/header/back.svg',
-                    width: 20, height: 20),
-                onBack,
-                outlined: true,
+            ),
+            Positioned(
+              left: 16,
+              top: 16,
+              child: Semantics(
+                button: true,
+                label: 'Back',
+                child: _circle(
+                  SvgPicture.asset('assets/store/marketplace/header/back.svg',
+                      width: 20, height: 20),
+                  onBack,
+                  outlined: true,
+                ),
               ),
             ),
-          ),
-          if (productId != null)
+            if (productId != null)
+              Positioned(
+                right: 72,
+                top: 16,
+                child: WishlistHeartButton(
+                    productId: productId!, size: 40, iconSize: 22),
+              ),
             Positioned(
-              right: 72,
+              right: 16,
               top: 16,
-              child: WishlistHeartButton(
-                  productId: productId!, size: 40, iconSize: 22),
+              child: Semantics(
+                button: true,
+                label: 'Share',
+                child: _circle(
+                    const Icon(LucideIcons.share2,
+                        size: 22, color: Colors.black),
+                    onShare),
+              ),
             ),
-          Positioned(
-            right: 16,
-            top: 16,
-            child: Semantics(
-              button: true,
-              label: 'Share',
-              child: _circle(
-                  const Icon(LucideIcons.share2,
-                      size: 22, color: MkColors.brand),
-                  onShare),
-            ),
-          ),
-          if (count > 1)
-            Positioned(
-              left: 4,
-              right: 4,
-              bottom: 4,
-              child: LayoutBuilder(builder: (context, c) {
-                final inner = c.maxWidth - 2;
-                final thumbW = (inner / count).clamp(24.0, 73.0);
-                final left = (inner - thumbW) * (index / (count - 1));
-                return Container(
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: Stack(
-                    children: [
-                      AnimatedPositioned(
-                        duration: const Duration(milliseconds: 200),
-                        left: 1 + left,
-                        top: 1,
-                        bottom: 1,
-                        width: thumbW,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(80),
+            if (count > 1)
+              Positioned(
+                left: 4,
+                right: 4,
+                bottom: 4,
+                child: LayoutBuilder(builder: (context, c) {
+                  final inner = c.maxWidth - 2;
+                  final thumbW = (inner / count).clamp(24.0, 73.0);
+                  final left = (inner - thumbW) * (index / (count - 1));
+                  return Container(
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Stack(
+                      children: [
+                        AnimatedPositioned(
+                          duration: const Duration(milliseconds: 200),
+                          left: 1 + left,
+                          top: 1,
+                          bottom: 1,
+                          width: thumbW,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(80),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ),
-        ],
+                      ],
+                    ),
+                  );
+                }),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -739,13 +741,16 @@ class MkSellerTagHeader extends StatelessWidget {
     final creator = item == null ? null : mkCreatorOfItem(item!);
     final tagBox = Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      // Figma My cart "Tag": same blue chip as the other screens (audit).
       decoration: BoxDecoration(
-        color: const Color(0xFFDDF7FB),
-        borderRadius: BorderRadius.circular(4),
+        color: const Color(0xFFDAE5FD),
+        borderRadius: BorderRadius.circular(8),
       ),
       child: Text(tag,
-          style: mkSegoe(14,
-              weight: FontWeight.w600, color: const Color(0xFF0B78C2))),
+          style: GoogleFonts.roboto(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: const Color(0xFF0852F2))),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -793,4 +798,3 @@ class MkSellerTagHeader extends StatelessWidget {
     );
   }
 }
-

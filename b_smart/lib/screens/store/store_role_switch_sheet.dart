@@ -120,11 +120,9 @@ class _RoleSwitchSheetState extends State<_RoleSwitchSheet> {
       child: FutureBuilder<AuthUser?>(
         future: _userFuture,
         builder: (context, snapshot) {
-          final loading =
-              snapshot.connectionState != ConnectionState.done;
+          final loading = snapshot.connectionState != ConnectionState.done;
           final user = snapshot.data;
-          final role =
-              (user?.role ?? '').trim().toLowerCase();
+          final role = (user?.role ?? '').trim().toLowerCase();
           final roleLabel = role.isEmpty
               ? 'Unknown'
               : role[0].toUpperCase() + role.substring(1);
@@ -237,9 +235,7 @@ class _RoleOption extends StatelessWidget {
         color: selected ? const Color(0xFFEAF7F6) : Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: selected
-              ? const Color(0xFF078D92)
-              : const Color(0xFFE1E5EA),
+          color: selected ? const Color(0xFF078D92) : const Color(0xFFE1E5EA),
         ),
       ),
       child: Row(
@@ -249,9 +245,8 @@ class _RoleOption extends StatelessWidget {
             height: 42,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected
-                  ? const Color(0xFF078D92)
-                  : const Color(0xFFF1F4F8),
+              color:
+                  selected ? const Color(0xFF078D92) : const Color(0xFFF1F4F8),
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -289,12 +284,10 @@ class _RoleOption extends StatelessWidget {
           FilledButton(
             onPressed: busy ? null : onAction,
             style: FilledButton.styleFrom(
-              backgroundColor: selected
-                  ? const Color(0xFF060D35)
-                  : const Color(0xFF078D92),
+              backgroundColor:
+                  selected ? const Color(0xFF060D35) : const Color(0xFF078D92),
               foregroundColor: Colors.white,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               textStyle: const TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w800,

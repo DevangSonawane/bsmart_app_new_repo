@@ -9,7 +9,7 @@ import '../../services/page_cache_service.dart';
 import '../../services/supabase_service.dart';
 import '../../utils/url_helper.dart';
 import '../../widgets/safe_network_image.dart';
-import 'shared/marketplace_listing_card.dart';
+import 'shared/marketplace_tab_sections.dart' show MkCompactGrid;
 import 'shared/marketplace_swiggy_header.dart';
 import 'shared/store_shared_widgets.dart';
 import 'store_models.dart';
@@ -721,11 +721,11 @@ class _StoreItemsContent extends StatelessWidget {
     final emptyBody = query.trim().isEmpty
         ? 'This store has not published products or services yet.'
         : 'No listings match "${query.trim()}".';
-    Widget gridFor(List<StoreMockCatalogItem> items) => _StoreItemsGrid(
-          children: [
-            for (final item in items)
-              MarketplaceListingCard(item: item, ownerUserId: ownerUserId),
-          ],
+    // Same card as every other marketplace grid (audit 2026-12-10).
+    Widget gridFor(List<StoreMockCatalogItem> items) => MkCompactGrid(
+          items: items,
+          ownerUserId: ownerUserId,
+          horizontalPadding: 0,
         );
     return switch (filter) {
       _VisitorStoreFilter.services => services.isEmpty
@@ -842,34 +842,5 @@ class _StoreItemsContent extends StatelessWidget {
     final text = value?.trim() ?? '';
     if (text.isEmpty || text == 'null') return '';
     return text.toLowerCase();
-  }
-}
-
-class _StoreItemsGrid extends StatelessWidget {
-  final List<Widget> children;
-
-  const _StoreItemsGrid({required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = 10.0;
-        final width = constraints.maxWidth.isFinite
-            ? constraints.maxWidth
-            : MediaQuery.sizeOf(context).width - 20;
-        final columnWidth = ((width - gap) / 2).clamp(120.0, 260.0);
-        return GridView.count(
-          padding: EdgeInsets.zero,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisCount: 2,
-          crossAxisSpacing: gap,
-          mainAxisSpacing: 12,
-          childAspectRatio: columnWidth / MarketplaceListingCard.gridHeight,
-          children: children,
-        );
-      },
-    );
   }
 }

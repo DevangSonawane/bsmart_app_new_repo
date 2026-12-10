@@ -844,7 +844,10 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
           )),
           if (creator != null) ...[
             gap,
+            // 4pt inset + 12pt inner radius: concentric with the 16pt card
+            // (audit 2026-12-10, "align to parent container").
             pad(MkCard(
+              padding: const EdgeInsets.all(4),
               child: _MkSellerCard(
                 creator: creator,
                 chatBusy: _openingChat,
@@ -872,15 +875,17 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
                             openStoreSearch(context, query: product.category),
                         child: Text('See All',
                             style: mkFont(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w500,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
                                 color: MkColors.brand)),
                       ),
                     ],
                   )),
                   const SizedBox(height: 16),
+                  // 280pt card + 10pt for its shadow: a taller row stretched
+                  // the cards and left blank space at the bottom.
                   SizedBox(
-                    height: 345,
+                    height: 290,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
@@ -888,7 +893,7 @@ class _VisitorProductDetailPageState extends State<VisitorProductDetailPage> {
                       itemCount: _similarItems.length,
                       separatorBuilder: (_, __) => const SizedBox(width: 16),
                       itemBuilder: (context, i) => SizedBox(
-                        width: 197,
+                        width: 177,
                         child: MkProductCard(item: _similarItems[i]),
                       ),
                     ),
@@ -958,7 +963,7 @@ class _MkSellerCard extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
         decoration: BoxDecoration(
           color: const Color(0xFFFEDEE3),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [

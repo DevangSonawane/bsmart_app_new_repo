@@ -356,8 +356,8 @@ class _VisitorServiceDetailPageState extends State<VisitorServiceDetailPage> {
         onSetAvailability: canBook ? () => _setAvailability(item) : null,
       ),
       body: ListView(
-        padding: EdgeInsets.only(
-            top: MediaQuery.paddingOf(context).top, bottom: 16),
+        padding:
+            EdgeInsets.only(top: MediaQuery.paddingOf(context).top, bottom: 16),
         children: [
           MkDetailGallery(
             images: images,
@@ -472,7 +472,10 @@ class _VisitorServiceDetailPageState extends State<VisitorServiceDetailPage> {
           ],
           if (creator != null) ...[
             gap,
+            // 4pt inset + 12pt inner radius: concentric with the 16pt card
+            // (audit 2026-12-10, "align to parent container").
             pad(MkCard(
+              padding: const EdgeInsets.all(4),
               child: _MkProviderCard(
                 creator: creator,
                 chatBusy: _openingChat,
@@ -526,8 +529,8 @@ class _VisitorServiceDetailPageState extends State<VisitorServiceDetailPage> {
                               focusedBorder: InputBorder.none,
                               contentPadding: EdgeInsets.zero,
                               hintText: 'Search by services',
-                              hintStyle: mkSegoe(14,
-                                  color: const Color(0xFF555964)),
+                              hintStyle:
+                                  mkSegoe(14, color: const Color(0xFF555964)),
                             ),
                           ),
                         ),
@@ -768,8 +771,8 @@ class _MkSubCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(sub.name,
-                        style: mkSegoe(14,
-                            weight: FontWeight.w600, height: 1.4)),
+                        style:
+                            mkSegoe(14, weight: FontWeight.w600, height: 1.4)),
                     if (sub.description.isNotEmpty) ...[
                       const SizedBox(height: 4),
                       Text(sub.description,
@@ -862,8 +865,7 @@ class _MkSubCard extends StatelessWidget {
                         ),
                         child: Text('Add',
                             style: mkSegoe(16,
-                                weight: FontWeight.w600,
-                                color: Colors.white)),
+                                weight: FontWeight.w600, color: Colors.white)),
                       ),
                     )
                   else
@@ -953,7 +955,7 @@ class _MkProviderCard extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(8, 8, 16, 8),
         decoration: BoxDecoration(
           color: const Color(0xFFFEDEE3),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
           children: [
@@ -983,8 +985,8 @@ class _MkProviderCard extends StatelessWidget {
                   Text(creator.subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: mkFont(
-                          fontSize: 14, color: const Color(0xFF434343))),
+                      style:
+                          mkFont(fontSize: 14, color: const Color(0xFF434343))),
                 ],
               ),
             ),

@@ -67,8 +67,8 @@ class MkNotesField extends StatelessWidget {
                 contentPadding: EdgeInsets.zero,
                 counterText: '',
                 hintText: 'Please describe...',
-                hintStyle: mkSegoe(14,
-                    color: const Color(0xFF747883), height: 1.45),
+                hintStyle:
+                    mkSegoe(14, color: const Color(0xFF747883), height: 1.45),
               ),
             ),
           ),
@@ -361,12 +361,10 @@ class MkAvailabilityPicker extends StatelessWidget {
           Text(dayUnavailableMessage!,
               style: mkSegoe(14, color: MkColors.brand))
         else if (times.isEmpty)
-          Text('No time slots on this day.',
-              style: mkSegoe(14, color: _muted))
+          Text('No time slots on this day.', style: mkSegoe(14, color: _muted))
         else
-          for (final (i, e) in groups.entries
-              .where((e) => e.value.isNotEmpty)
-              .indexed) ...[
+          for (final (i, e)
+              in groups.entries.where((e) => e.value.isNotEmpty).indexed) ...[
             if (i > 0) const SizedBox(height: 16),
             Text(e.key, style: mkSegoe(16, color: MkColors.brand)),
             const SizedBox(height: 16),

@@ -12,6 +12,7 @@ import '../../api/users_api.dart';
 import '../../models/auth/auth_user_model.dart';
 import '../../services/auth/auth_service.dart';
 import '../../services/wallet_service.dart';
+import '../../theme/theme_scope.dart';
 import '../../utils/url_helper.dart';
 import 'shared/marketplace_creator_page.dart' show MkTopBar;
 import 'shared/marketplace_detail_cards.dart';
@@ -21,7 +22,6 @@ import 'shared/marketplace_orders.dart';
 import 'shared/store_shared_widgets.dart';
 import 'store_address_book.dart';
 import 'store_bcoins_page.dart';
-import 'store_role_switch_sheet.dart';
 import 'store_saved_address_page.dart';
 import 'store_vouchers_page.dart';
 import 'store_wishlist.dart';
@@ -152,13 +152,18 @@ class _MkProfileSectionState extends State<MkProfileSection> {
                   onTap: () =>
                       Navigator.of(context).pushNamed('/notifications'),
                 ),
+                // Replaces "Store role" (audit 2026-12-10).
                 _RowData(
-                  icon: LucideIcons.repeat,
+                  icon: LucideIcons.sunMoon,
                   tint: const Color(0xFFE6E1FC),
                   iconColor: const Color(0xFF6B4FD8),
-                  title: 'Store role',
-                  subtitle: 'Switch between Member and Creator',
-                  onTap: () => showStoreRoleSwitchSheet(context),
+                  title: 'Change appearance',
+                  subtitle: switch (ThemeScope.of(context).themeMode) {
+                    ThemeMode.light => 'Light',
+                    ThemeMode.dark => 'Dark',
+                    ThemeMode.system => 'Follow system theme',
+                  },
+                  onTap: () => _showAppearanceSheet(context),
                 ),
               ]),
             ),
@@ -200,6 +205,8 @@ class _MkProfileSectionState extends State<MkProfileSection> {
   }
 }
 
+/// Figma Profile (1080:14601) header: centred 60pt avatar, name and masked
+/// phone on a pink-to-white card, white edit button top right.
 class _ProfileHeader extends StatelessWidget {
   final AuthUser? user;
   final bool loading;
@@ -215,42 +222,52 @@ class _ProfileHeader extends StatelessWidget {
     final phone = (user?.phone ?? '').trim();
     final avatar = UrlHelper.absoluteUrl(user?.avatarUrl ?? '');
     return Container(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+      padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFFFFB3C0)),
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFD3DA), Color(0x00FFFFFF)],
+          colors: [Color(0xFFFCD9DF), Colors.white],
         ),
       ),
       child: Stack(
         children: [
-          Column(
-            children: [
-              ClipOval(
-                child: SizedBox(
-                  width: 80,
-                  height: 80,
-                  child: loading
-                      ? const ColoredBox(color: Color(0xFFF1F5F5))
-                      : StoreItemImage(
-                          imageUrl: avatar,
-                          icon: LucideIcons.user,
-                          fit: BoxFit.cover,
-                          debugLabel: 'mk-profile-avatar',
-                        ),
+          // Full width so the column centres (it hugged the left edge).
+          SizedBox(
+            width: double.infinity,
+            child: Column(
+              children: [
+                const SizedBox(height: 1),
+                ClipOval(
+                  child: SizedBox(
+                    width: 60,
+                    height: 60,
+                    child: loading
+                        ? const ColoredBox(color: Color(0xFFF1F5F5))
+                        : StoreItemImage(
+                            imageUrl: avatar,
+                            icon: LucideIcons.user,
+                            fit: BoxFit.cover,
+                            debugLabel: 'mk-profile-avatar',
+                          ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(name, style: mkSegoe(20, weight: FontWeight.w600)),
-              if (phone.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(_maskPhone(phone),
-                    style: mkSegoe(14, color: const Color(0xFF272B36))),
+                const SizedBox(height: 8),
+                Text(name,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: mkSegoe(20, weight: FontWeight.w600)),
+                if (phone.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(_maskPhone(phone),
+                      style: mkSegoe(14, color: const Color(0xFF272B36))),
+                ],
+                const SizedBox(height: 4),
               ],
-            ],
+            ),
           ),
           if (onEdit != null)
             Positioned(
@@ -266,7 +283,8 @@ class _ProfileHeader extends StatelessWidget {
                     height: 40,
                     decoration: const BoxDecoration(
                         color: Colors.white, shape: BoxShape.circle),
-                    child: const Icon(LucideIcons.squarePen, size: 20),
+                    child: const Icon(LucideIcons.squarePen,
+                        size: 20, color: Color(0xFF3A3A3A)),
                   ),
                 ),
               ),
@@ -275,6 +293,67 @@ class _ProfileHeader extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Light / Dark / Follow system, backed by the app-wide [ThemeScope]
+/// notifier (same setting as Settings › Appearance).
+void _showAppearanceSheet(BuildContext context) {
+  final notifier = ThemeScope.of(context);
+  showModalBottomSheet<void>(
+    context: context,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (ctx) => ListenableBuilder(
+      listenable: notifier,
+      builder: (ctx, _) {
+        Widget option(ThemeMode mode, IconData icon, String label) {
+          final on = notifier.themeMode == mode;
+          return InkWell(
+            onTap: () {
+              notifier.setThemeMode(mode);
+              Navigator.of(ctx).pop();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Icon(icon, size: 22, color: MkColors.ink),
+                  const SizedBox(width: 12),
+                  Expanded(
+                      child:
+                          Text(label, style: mkSegoe(16, color: MkColors.ink))),
+                  Icon(on ? Icons.radio_button_checked : Icons.radio_button_off,
+                      size: 22,
+                      color: on ? MkColors.brand : const Color(0xFF8A8D97)),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+                child: Text('Change appearance',
+                    style: mkSegoe(20, weight: FontWeight.w600)),
+              ),
+              option(ThemeMode.light, LucideIcons.sun, 'Light'),
+              option(ThemeMode.dark, LucideIcons.moon, 'Dark'),
+              option(ThemeMode.system, LucideIcons.smartphone,
+                  'Follow system theme'),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }
 
 class _AccountTile extends StatelessWidget {

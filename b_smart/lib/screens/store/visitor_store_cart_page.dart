@@ -3,6 +3,7 @@
 // booking requests in ServiceCartState. Products check out through the
 // payment page; services through a booking order.
 import 'dart:math' as math;
+import 'dart:ui' as ui show TextDirection;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -532,8 +533,11 @@ class _VisitorStoreCartPageState extends State<VisitorStoreCartPage> {
                     style: mkFont(fontSize: 12, color: MkDetail.grey),
                   ),
                 ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               _ProceedBar(
+                // As a tab the store scroll view already clears the bottom
+                // nav; adding the inset again left a blank band (audit #3).
+                embedded: !widget.showHeader,
                 count: _selectedCount,
                 amount: formatStoreMoney(_amountToPay),
                 busy: _paying,
@@ -610,15 +614,12 @@ class _CartHeader extends StatelessWidget {
               child: Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: MkColors.brand, width: 1.5),
-                ),
+                // No ring; 24pt chevron (audit 2026-12-10).
                 alignment: Alignment.center,
                 child: SvgPicture.asset(
                     'assets/store/marketplace/header/back.svg',
-                    width: 20,
-                    height: 20),
+                    width: 24,
+                    height: 24),
               ),
             ),
             const SizedBox(width: 10),
@@ -802,7 +803,8 @@ class _ProductLineCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          // Figma: 16pt between every block of the card (audit #2).
+          const SizedBox(height: 16),
           Row(
             children: [
               _RoundStepper(
@@ -823,7 +825,7 @@ class _ProductLineCard extends StatelessWidget {
                   color: MkColors.brand),
               const Spacer(),
               Text(formatStoreMoney(line.total),
-                  style: mkSegoe(20, weight: FontWeight.w600)),
+                  style: mkSegoe(18, weight: FontWeight.w700)),
             ],
           ),
         ],
@@ -899,7 +901,7 @@ class _ServiceLineCard extends StatelessWidget {
                       color: MkColors.brand),
                   const Spacer(),
                   Text(formatStoreMoney(amount),
-                      style: mkSegoe(20, weight: FontWeight.w600)),
+                      style: mkSegoe(18, weight: FontWeight.w700)),
                 ],
               ),
             ],
@@ -1134,8 +1136,9 @@ class _BillSummary extends StatelessWidget {
           ]),
         );
     final saving = itemsDiscount + coins;
+    // 8pt inset on all sides (audit 2026-12-10, was 16).
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(8),
       decoration: _cardDeco(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1222,7 +1225,9 @@ class _ProceedBar extends StatelessWidget {
   final String amount;
   final bool busy;
   final VoidCallback? onProceed;
+  final bool embedded;
   const _ProceedBar({
+    this.embedded = false,
     required this.count,
     required this.amount,
     required this.busy,
@@ -1231,8 +1236,8 @@ class _ProceedBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: EdgeInsets.fromLTRB(
-            16, 12, 16, MediaQuery.of(context).padding.bottom + 12),
+        padding: EdgeInsets.fromLTRB(16, 12, 16,
+            (embedded ? 0 : MediaQuery.of(context).padding.bottom) + 12),
         decoration: const BoxDecoration(
           color: Colors.white,
           boxShadow: [
@@ -1302,18 +1307,28 @@ Widget _sheetHeader(BuildContext context, String title) => Column(
               Expanded(
                 child: Text(title, style: mkSegoe(20, weight: FontWeight.w600)),
               ),
-              GestureDetector(
-                onTap: () => Navigator.of(context).pop(),
-                child: Container(
-                  width: 40,
-                  height: 40,
-                  decoration: const BoxDecoration(
-                      color: MkDetail.pageBg, shape: BoxShape.circle),
-                  alignment: Alignment.center,
-                  child: SvgPicture.asset(
-                      'assets/store/marketplace/detail/cross_brand.svg',
-                      width: 20,
-                      height: 20),
+              // 24pt close control (audit 2026-12-10); padding keeps a
+              // 40pt touch target.
+              Semantics(
+                button: true,
+                label: 'Close',
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => Navigator.of(context).pop(),
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      decoration: const BoxDecoration(
+                          color: MkDetail.pageBg, shape: BoxShape.circle),
+                      alignment: Alignment.center,
+                      child: SvgPicture.asset(
+                          'assets/store/marketplace/detail/cross_brand.svg',
+                          width: 14,
+                          height: 14),
+                    ),
+                  ),
                 ),
               ),
             ],
@@ -1477,53 +1492,19 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                                     style:
                                         mkSegoe(18, weight: FontWeight.w600)),
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE3E7EF),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                    snap.hasData
-                                        ? '$balance Available'
-                                        : 'Loading…',
-                                    style: mkFont(fontSize: 14)),
-                              ),
+                              _coinChip(snap.hasData
+                                  ? '$balance Available'
+                                  : 'Loading…'),
+                              const SizedBox(width: 8),
+                              // Checkout redeems one coin per rupee.
+                              _coinChip('1 coin = ₹1'),
                             ],
                           ),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: SliderTheme(
-                                  data: SliderTheme.of(context).copyWith(
-                                    activeTrackColor: MkColors.brand,
-                                    inactiveTrackColor: const Color(0xFFE3E7EF),
-                                    thumbColor: MkColors.brand,
-                                    trackHeight: 4,
-                                  ),
-                                  child: Slider(
-                                    value: coins.toDouble(),
-                                    max: math.max(1, max).toDouble(),
-                                    onChanged: max <= 0
-                                        ? null
-                                        : (v) =>
-                                            setState(() => _coins = v.round()),
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(4),
-                                  border: Border.all(color: MkDetail.grey),
-                                ),
-                                child:
-                                    Text('$coins', style: mkFont(fontSize: 14)),
-                              ),
-                            ],
+                          const SizedBox(height: 8),
+                          _CoinSlider(
+                            value: coins,
+                            max: max,
+                            onChanged: (v) => setState(() => _coins = v),
                           ),
                         ],
                       ),
@@ -1557,8 +1538,7 @@ class _CoinsSheetState extends State<_CoinsSheet> {
                           Text(
                               formatStoreMoney(
                                   widget.itemsDiscount + coins.toDouble()),
-                              style: mkFont(
-                                  fontSize: 18, fontWeight: FontWeight.w500)),
+                              style: mkSegoe(20, weight: FontWeight.w700)),
                         ],
                       ),
                     ),
@@ -1577,6 +1557,120 @@ class _CoinsSheetState extends State<_CoinsSheet> {
         },
       ),
     );
+  }
+}
+
+Widget _coinChip(String label) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE3E7EF),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(label, style: mkFont(fontSize: 14)),
+    );
+
+/// Figma "Apply B-coins & Vouchers" slider: the coin count sits in the
+/// thumb and the rupee value hangs in a tag under it.
+class _CoinSlider extends StatelessWidget {
+  final int value;
+  final int max;
+  final ValueChanged<int> onChanged;
+  const _CoinSlider(
+      {required this.value, required this.max, required this.onChanged});
+
+  static const double _inset = 18;
+
+  @override
+  Widget build(BuildContext context) {
+    final fraction = max <= 0 ? 0.0 : value / max;
+    return LayoutBuilder(builder: (context, c) {
+      final x = _inset + fraction * (c.maxWidth - 2 * _inset);
+      return SizedBox(
+        height: 76,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 40,
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  activeTrackColor: MkColors.brand,
+                  inactiveTrackColor: const Color(0xFFE3E7EF),
+                  trackHeight: 4,
+                  thumbShape: _CoinThumbShape(value),
+                  overlayShape:
+                      const RoundSliderOverlayShape(overlayRadius: _inset),
+                  overlayColor: MkColors.brand.withValues(alpha: 0.12),
+                ),
+                child: Slider(
+                  value: value.toDouble(),
+                  max: math.max(1, max).toDouble(),
+                  onChanged: max <= 0 ? null : (v) => onChanged(v.round()),
+                ),
+              ),
+            ),
+            Positioned(
+              left: (x - 28).clamp(0.0, math.max(0.0, c.maxWidth - 56)),
+              top: 42,
+              width: 56,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                alignment: Alignment.center,
+                child: Text(formatStoreMoney(value.toDouble()),
+                    maxLines: 1,
+                    style: mkFont(fontSize: 14, color: MkColors.brand)),
+              ),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+class _CoinThumbShape extends SliderComponentShape {
+  final int value;
+  const _CoinThumbShape(this.value);
+
+  @override
+  Size getPreferredSize(bool isEnabled, bool isDiscrete) =>
+      const Size.fromRadius(16);
+
+  @override
+  void paint(PaintingContext context, Offset center,
+      {required Animation<double> activationAnimation,
+      required Animation<double> enableAnimation,
+      required bool isDiscrete,
+      required TextPainter labelPainter,
+      required RenderBox parentBox,
+      required SliderThemeData sliderTheme,
+      required ui.TextDirection textDirection,
+      required double value,
+      required double textScaleFactor,
+      required Size sizeWithOverflow}) {
+    final canvas = context.canvas;
+    canvas.drawCircle(center, 16, Paint()..color = MkColors.brand);
+    canvas.drawCircle(
+        center,
+        16,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = const Color(0xFFD21232));
+    final tp = TextPainter(
+      text: TextSpan(
+          text: '${this.value}',
+          style: mkFont(fontSize: 12, color: Colors.white)),
+      textDirection: textDirection,
+    )..layout(maxWidth: 30);
+    tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
   }
 }
 
@@ -1784,10 +1878,6 @@ class _CheckoutLocationPage extends StatelessWidget {
                         title: 'Delivery Address',
                         badge: 'Product',
                         boxIcon: LucideIcons.house,
-                        lines: [
-                          for (final l in products)
-                            '${l.item.title} × ${l.quantity}'
-                        ],
                         boxTitle: address?.label ?? 'Add a delivery address',
                         boxSubtitle: address?.name,
                         boxBody: address?.summaryLine,
@@ -1800,16 +1890,6 @@ class _CheckoutLocationPage extends StatelessWidget {
                         title: 'Service Visit',
                         badge: 'Service',
                         boxIcon: LucideIcons.calendarDays,
-                        lines: [
-                          for (final s
-                              in (l.payload['selected_subservices'] as List? ??
-                                  const []))
-                            if (s is Map) '${s['name']} × ${s['quantity']}',
-                          if ((l.payload['selected_subservices'] as List? ??
-                                  const [])
-                              .isEmpty)
-                            l.title,
-                        ],
                         boxTitle: _slotTitle(l),
                         boxSubtitle: _slotDuration(l),
                         boxBody: _visitAddress(l) ?? address?.summaryLine,
@@ -2023,7 +2103,6 @@ class _StepCard extends StatelessWidget {
   final String title;
   final String badge;
   final IconData boxIcon;
-  final List<String> lines;
   final String boxTitle;
   final String? boxSubtitle;
   final String? boxBody;
@@ -2032,7 +2111,6 @@ class _StepCard extends StatelessWidget {
     required this.title,
     required this.badge,
     required this.boxIcon,
-    required this.lines,
     required this.boxTitle,
     required this.boxSubtitle,
     required this.boxBody,
@@ -2068,11 +2146,6 @@ class _StepCard extends StatelessWidget {
           const SizedBox(height: 12),
           const Divider(height: 1, color: Color(0xFFD9D9D9)),
           const SizedBox(height: 12),
-          for (final l in lines)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: Text(l, style: mkSegoe(16)),
-            ),
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(

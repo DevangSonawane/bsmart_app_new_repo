@@ -5,6 +5,7 @@
 // card shows earned / pending amounts without a Withdraw action, and the
 // LIVE badge reflects whether any listing is visible.
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -321,9 +322,17 @@ class _MyStoreCard extends StatelessWidget {
                     style: mkSegoe(20,
                         weight: FontWeight.w600, color: MkColors.brand)),
                 const SizedBox(height: 4),
-                Text(label,
-                    textAlign: TextAlign.center,
-                    style: mkSegoe(12, color: const Color(0xFF272B36))),
+                // Scale down rather than break "Completed" mid-word on
+                // narrow phones (audit 2026-12-10 "adjust text size").
+                for (final line in label.split('\n'))
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(line,
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                        style: mkSegoe(11,
+                            color: const Color(0xFF272B36), height: 1.3)),
+                  ),
               ],
             ),
           ),
@@ -365,7 +374,7 @@ class _MyStoreCard extends StatelessWidget {
                   const SizedBox(height: 10),
                   Row(
                     children: [
-                      Flexible(child: Text(title, style: mkSegoe(16))),
+                      Flexible(child: Text(title, style: mkSegoe(15))),
                       const Icon(LucideIcons.chevronRight, size: 18),
                     ],
                   ),
@@ -391,9 +400,10 @@ class _MyStoreCard extends StatelessWidget {
         children: [
           Row(
             children: [
+              // Same script face as the Home "Trendy" title (audit).
               Text('My Store',
-                  style: mkSegoe(18, weight: FontWeight.w700)
-                      .copyWith(fontStyle: FontStyle.italic)),
+                  style: GoogleFonts.oleoScript(
+                      fontSize: 20, color: MkColors.ink, height: 1.4)),
               const SizedBox(width: 6),
               if (data.liveListings > 0)
                 Text('•  LIVE',
@@ -540,7 +550,7 @@ class _EarningsCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(labels[i],
-                            style: mkSegoe(16,
+                            style: mkSegoe(14,
                                 color: i == range
                                     ? Colors.white
                                     : const Color(0xFF272B36))),

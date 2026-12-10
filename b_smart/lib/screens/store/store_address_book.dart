@@ -69,8 +69,7 @@ class StoreAddressBook extends ChangeNotifier {
     try {
       _addresses = await _api.list();
       _loadedOnce = true;
-      if (_selectedId != null &&
-          !_addresses.any((a) => a.id == _selectedId)) {
+      if (_selectedId != null && !_addresses.any((a) => a.id == _selectedId)) {
         _selectedId = null;
       }
     } catch (e) {

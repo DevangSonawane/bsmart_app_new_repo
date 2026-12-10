@@ -18,7 +18,9 @@ class MarketplaceNavEntry {
 class MarketplaceBottomNav extends StatelessWidget {
   static const Color active = Color(0xFFFA3F5E);
   static const Color inactive = Color(0xFF555964);
-  static const double barHeight = 75;
+  // Figma bar is 75pt; audit 2026-12-10 trims 10pt of bottom padding
+  // (the 64pt tabs keep their size).
+  static const double barHeight = 65;
   static const double _buttonRise = 13;
   static const double _notchGap = 103;
 
@@ -38,7 +40,9 @@ class MarketplaceBottomNav extends StatelessWidget {
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final centerIndex = items.indexWhere((e) => e.isCenter);
     final left = centerIndex < 0 ? items : items.sublist(0, centerIndex);
-    final right = centerIndex < 0 ? <MarketplaceNavEntry>[] : items.sublist(centerIndex + 1);
+    final right = centerIndex < 0
+        ? <MarketplaceNavEntry>[]
+        : items.sublist(centerIndex + 1);
 
     Widget tab(int index) => _NavTab(
           entry: items[index],
@@ -113,7 +117,8 @@ class _NavTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? MarketplaceBottomNav.active : MarketplaceBottomNav.inactive;
+    final color =
+        selected ? MarketplaceBottomNav.active : MarketplaceBottomNav.inactive;
     return Semantics(
       button: true,
       selected: selected,
@@ -182,7 +187,7 @@ class _CenterButton extends StatelessWidget {
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
                   boxShadow: [
-                    BoxShadow(color: Color(0xFFFA3F5E), blurRadius: 15),
+                    BoxShadow(color: Color(0x99FA3F5E), blurRadius: 10),
                   ],
                 ),
               ),
@@ -239,11 +244,11 @@ class _NotchBarPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final path = _path(size);
-    // Figma drop shadow: y −2, blur 5, 20% black.
+    // Figma drop shadow y −2, blur 5, softened to 12% black (audit).
     canvas.drawPath(
       path.shift(const Offset(0, -2)),
       Paint()
-        ..color = const Color(0x33000000)
+        ..color = const Color(0x1F000000)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
     );
     canvas.drawPath(path, Paint()..color = Colors.white);

@@ -1311,8 +1311,8 @@ class _StoreScreenState extends State<StoreScreen> {
           ownerUserId: widget.isSelfStore ? null : widget.ownerUserId,
           showHeader: false,
           // "Start shopping" on an empty cart goes to the store's Home tab.
-          onContinueShopping: (_) => setState(() =>
-              _selectedNav = _indexOfSection(_StoreNavSection.home)),
+          onContinueShopping: (_) => setState(
+              () => _selectedNav = _indexOfSection(_StoreNavSection.home)),
         ),
       _StoreNavSection.profile => const MkProfileSection(),
     };
@@ -2252,4 +2252,3 @@ class _StoreProfileMenuTile extends StatelessWidget {
     );
   }
 }
-

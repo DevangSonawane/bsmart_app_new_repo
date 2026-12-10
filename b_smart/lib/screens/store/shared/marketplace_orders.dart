@@ -102,8 +102,7 @@ Widget _tag(String label, {bool outlined = false}) => Container(
         borderRadius: BorderRadius.circular(outlined ? 8 : 4),
         border: outlined ? Border.all(color: MkDetail.grey) : null,
       ),
-      child: Text(label,
-          style: mkFont(fontSize: 13, color: MkColors.ink)),
+      child: Text(label, style: mkFont(fontSize: 13, color: MkColors.ink)),
     );
 
 /// Figma "My orders": blue Product / Service pill beside the status.
@@ -127,8 +126,7 @@ Widget _statusPill(String raw) {
     decoration:
         BoxDecoration(color: c.bg, borderRadius: BorderRadius.circular(8)),
     child: Text(TrackingOrder.prettyStatus(raw),
-        style: mkFont(
-            fontSize: 13, fontWeight: FontWeight.w500, color: c.fg)),
+        style: mkFont(fontSize: 13, fontWeight: FontWeight.w500, color: c.fg)),
   );
 }
 
@@ -259,7 +257,8 @@ class _MkMyOrdersPageState extends State<MkMyOrdersPage> {
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(LucideIcons.search, size: 22),
+                                  const Icon(LucideIcons.search,
+                                      size: 22, color: Color(0xFF555964)),
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: TextField(
@@ -295,11 +294,14 @@ class _MkMyOrdersPageState extends State<MkMyOrdersPage> {
                                 borderRadius: BorderRadius.circular(8),
                                 border: Border.all(color: MkDetail.line),
                               ),
+                              // Figma icon stroke #272B36 (audit: was the
+                              // theme's faint grey).
                               child: Icon(
                                   _newestFirst
                                       ? LucideIcons.arrowDownWideNarrow
                                       : LucideIcons.arrowUpNarrowWide,
-                                  size: 22),
+                                  size: 22,
+                                  color: const Color(0xFF272B36)),
                             ),
                           ),
                         ],
@@ -422,8 +424,7 @@ class _OrderCard extends StatelessWidget {
                         ? '1 Service'
                         : '$itemCount Product${itemCount == 1 ? '' : 's'}',
                   ].join('  •  '),
-                  style:
-                      mkFont(fontSize: 12, color: MkDetail.text2),
+                  style: mkFont(fontSize: 12, color: MkDetail.text2),
                 ),
               ],
             ),
@@ -434,8 +435,7 @@ class _OrderCard extends StatelessWidget {
             onPressed: () => _details(context),
             style: TextButton.styleFrom(foregroundColor: MkColors.brand),
             child: Text('View Details',
-                style: mkFont(
-                    fontSize: 16, fontWeight: FontWeight.w500)),
+                style: mkFont(fontSize: 16, fontWeight: FontWeight.w500)),
           ),
         ],
       ),
@@ -729,8 +729,8 @@ class MkOrderDetailsPage extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(a,
-                    style: mkFont(
-                        fontSize: 14, color: color ?? MkDetail.text2)),
+                    style:
+                        mkFont(fontSize: 14, color: color ?? MkDetail.text2)),
               ),
               Text(b,
                   style: mkFont(
@@ -757,8 +757,7 @@ class MkOrderDetailsPage extends StatelessWidget {
                       if (placed != null)
                         'Placed on ${DateFormat('d MMM, yyyy').format(placed)}',
                     ].join('  •  '),
-                    style: mkFont(
-                        fontSize: 12, color: MkDetail.text2),
+                    style: mkFont(fontSize: 12, color: MkDetail.text2),
                   ),
                 ),
               ],
@@ -813,8 +812,9 @@ class MkOrderDetailsPage extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 24),
+                  // 8pt inset like the bill summary (audit 2026-12-10).
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(8),
                     decoration: _card(),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -963,8 +963,8 @@ class MkTrackOrderPage extends StatelessWidget {
                                           decoration:
                                               TextDecoration.underline)),
                                 ]),
-                                style: mkFont(
-                                    fontSize: 12, color: MkDetail.grey),
+                                style:
+                                    mkFont(fontSize: 12, color: MkDetail.grey),
                               ),
                             const SizedBox(height: 4),
                             Text(
@@ -1104,8 +1104,7 @@ class _TimelineRow extends StatelessWidget {
                           color: MkColors.ink)),
                   const SizedBox(height: 4),
                   Text(subtitle,
-                      style: mkFont(
-                          fontSize: 12, color: MkDetail.grey2)),
+                      style: mkFont(fontSize: 12, color: MkDetail.grey2)),
                 ],
               ),
             ),
@@ -1173,8 +1172,7 @@ class _MkRatePageState extends State<MkRatePage> {
             if (optional)
               TextSpan(
                   text: ' (optional)',
-                  style: mkFont(
-                      fontSize: 18, color: MkDetail.text2)),
+                  style: mkFont(fontSize: 18, color: MkDetail.text2)),
           ])),
         );
     Widget starRow(int i) => Row(
@@ -1313,8 +1311,7 @@ class _MkRatePageState extends State<MkRatePage> {
                       focusedBorder: InputBorder.none,
                       hintText:
                           'Tell others what you liked or what could be better',
-                      hintStyle: mkFont(
-                          fontSize: 14, color: MkDetail.grey2),
+                      hintStyle: mkFont(fontSize: 14, color: MkDetail.grey2),
                     ),
                   ),
                 ),

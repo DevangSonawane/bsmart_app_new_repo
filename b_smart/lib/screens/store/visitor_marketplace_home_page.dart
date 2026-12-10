@@ -12,7 +12,6 @@ import '../../utils/current_user.dart';
 import '../../utils/url_helper.dart';
 import '../../widgets/safe_network_image.dart';
 import 'shared/marketplace_figma_home.dart';
-import 'shared/marketplace_listing_card.dart';
 import 'shared/marketplace_people_section.dart';
 import 'shared/marketplace_tab_sections.dart';
 import 'shared/marketplace_swiggy_header.dart';
@@ -476,7 +475,8 @@ class _VisitorMarketplaceHomePageState
     final Widget? heroBanner = switch (_homeTab) {
       MkHomeTab.products => MkIllustratedBanner(
           title: 'Discover Your\nNext Favourite',
-          body: 'Shop unique finds, trending\nproducts and creator\ncollections.',
+          body:
+              'Shop unique finds, trending\nproducts and creator\ncollections.',
           image: 'assets/store/marketplace/home/hero_products.webp',
           imageWidth: 202,
           imageHeight: 202,
@@ -1180,11 +1180,11 @@ class _StoreItemsContent extends StatelessWidget {
     final emptyBody = query.trim().isEmpty
         ? 'This store has not published products or services yet.'
         : 'No listings match "${query.trim()}".';
-    Widget gridFor(List<StoreMockCatalogItem> items) => _StoreItemsGrid(
-          children: [
-            for (final item in items)
-              MarketplaceListingCard(item: item, ownerUserId: ownerUserId),
-          ],
+    // Same card as every other marketplace grid (audit 2026-12-10).
+    Widget gridFor(List<StoreMockCatalogItem> items) => MkCompactGrid(
+          items: items,
+          ownerUserId: ownerUserId,
+          horizontalPadding: 0,
         );
     return switch (filter) {
       _VisitorStoreFilter.services => services.isEmpty
@@ -1301,57 +1301,5 @@ class _StoreItemsContent extends StatelessWidget {
     final text = value?.trim() ?? '';
     if (text.isEmpty || text == 'null') return '';
     return text.toLowerCase();
-  }
-}
-
-class _StoreItemsGrid extends StatelessWidget {
-  final List<Widget> children;
-
-  const _StoreItemsGrid({required this.children});
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        const gap = 10.0;
-        const verticalGap = 12.0;
-        const rightColumnOffset = 38.0;
-        final leftItems = <Widget>[];
-        final rightItems = <Widget>[];
-        for (var index = 0; index < children.length; index++) {
-          (index.isEven ? leftItems : rightItems).add(children[index]);
-        }
-
-        Widget listingColumn(List<Widget> items, {double topPadding = 0}) {
-          return Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(top: topPadding),
-              child: Column(
-                children: [
-                  for (var index = 0; index < items.length; index++) ...[
-                    SizedBox(
-                      height: MarketplaceListingCard.gridHeight,
-                      width: double.infinity,
-                      child: items[index],
-                    ),
-                    if (index < items.length - 1)
-                      const SizedBox(height: verticalGap),
-                  ],
-                ],
-              ),
-            ),
-          );
-        }
-
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            listingColumn(leftItems),
-            const SizedBox(width: gap),
-            listingColumn(rightItems, topPadding: rightColumnOffset),
-          ],
-        );
-      },
-    );
   }
 }

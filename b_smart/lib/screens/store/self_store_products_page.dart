@@ -1361,8 +1361,7 @@ class _StoreAddProductFlowScreenState extends State<StoreAddProductFlowScreen> {
                   child: Checkbox(
                     value: _hasVariants,
                     activeColor: PublishStyle.teal,
-                    onChanged: (v) =>
-                        setState(() => _hasVariants = v ?? false),
+                    onChanged: (v) => setState(() => _hasVariants = v ?? false),
                   ),
                 ),
                 const SizedBox(width: 8),

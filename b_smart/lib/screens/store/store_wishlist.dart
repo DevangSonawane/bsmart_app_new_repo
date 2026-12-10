@@ -221,8 +221,9 @@ class _WishlistHeartButtonState extends State<WishlistHeartButton> {
                     // Filled material heart when saved (lucide has no
                     // filled variant), outline lucide heart otherwise.
                     saved ? Icons.favorite : LucideIcons.heart,
+                    // Audit 2026-12-10: selected heart is brand red.
                     color: saved
-                        ? const Color(0xFF078D92)
+                        ? const Color(0xFFFA3F5E)
                         : const Color(0xFF060D35),
                     size: widget.iconSize,
                   ),

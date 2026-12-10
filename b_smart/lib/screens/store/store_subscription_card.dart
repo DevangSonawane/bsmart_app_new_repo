@@ -127,7 +127,8 @@ class _StoreSubscriptionCardState extends State<StoreSubscriptionCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              const Icon(LucideIcons.sparkles, color: BStoreColors.primary, size: 20),
+              const Icon(LucideIcons.sparkles,
+                  color: BStoreColors.primary, size: 20),
               const SizedBox(width: 8),
               Text(
                 'Marketplace Seller Plan',
@@ -153,7 +154,8 @@ class _StoreSubscriptionCardState extends State<StoreSubscriptionCard> {
             Row(children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: _working ? null : () => _activate(startTrial: true),
+                  onPressed:
+                      _working ? null : () => _activate(startTrial: true),
                   style: BStoreButtons.outlined(
                     foreground: BStoreColors.primary,
                     border: BStoreColors.primary,
@@ -164,7 +166,8 @@ class _StoreSubscriptionCardState extends State<StoreSubscriptionCard> {
               const SizedBox(width: 10),
               Expanded(
                 child: FilledButton(
-                  onPressed: _working ? null : () => _activate(startTrial: false),
+                  onPressed:
+                      _working ? null : () => _activate(startTrial: false),
                   style: BStoreButtons.filled(
                     background: const Color(0xFFFFD166),
                     foreground: BStoreColors.textPrimary,

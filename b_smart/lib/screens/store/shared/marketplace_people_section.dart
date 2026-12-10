@@ -4,7 +4,6 @@
 // under `user_id` ({_id, full_name, username, avatar_url}).
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../api/follows_api.dart';
@@ -325,7 +324,7 @@ class MkSectionHeader extends StatelessWidget {
                 child: Text(
                   'See All',
                   style: mkFont(
-                    fontSize: 14,
+                    fontSize: 16,
                     fontWeight: FontWeight.w600,
                     color: const Color(0xFFFA3F5E),
                   ),
@@ -461,8 +460,7 @@ class MkFavoriteCreators extends StatelessWidget {
                         c.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: mkFont(
-                            fontSize: 12, color: MkColors.subtle),
+                        style: mkFont(fontSize: 12, color: MkColors.subtle),
                       ),
                     ],
                   ),
@@ -581,20 +579,22 @@ class MkCreatorsByCategory extends StatelessWidget {
               ),
             ),
             Positioned(
-              left: cat.artOffset.dx,
               top: cat.artOffset.dy,
               right: 0,
               bottom: 0,
+              // Same art width on every tile: the Fashion and Tech files are
+              // wider and looked stretched next to the others (audit
+              // 2026-12-10). Extra width is trimmed from the left.
+              width: 82,
               child: IgnorePointer(
-                // Keep the art's proportions: `fill` squashed it on phones
-                // narrower than the 402pt design.
-                child: Image.asset(
-                  '$_asset/creatorcat_${cat.asset}.webp',
-                  // Always full height (Figma offset to the card bottom);
-                  // on narrow cards the left edge is trimmed instead of the
-                  // art shrinking and floating.
-                  fit: BoxFit.fitHeight,
-                  alignment: Alignment.bottomRight,
+                child: ClipRRect(
+                  borderRadius:
+                      const BorderRadius.only(bottomRight: Radius.circular(16)),
+                  child: Image.asset(
+                    '$_asset/creatorcat_${cat.asset}.webp',
+                    fit: BoxFit.cover,
+                    alignment: Alignment.bottomRight,
+                  ),
                 ),
               ),
             ),
@@ -761,9 +761,9 @@ class MkCreatorCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
+          // Figma People 672:932: soft all-round shadow (0, 0, 10, 20%).
           boxShadow: const [
-            BoxShadow(
-                color: MkColors.shadow, blurRadius: 10, offset: Offset(0, 4)),
+            BoxShadow(color: MkColors.shadow, blurRadius: 10),
           ],
         ),
         child: Column(
@@ -802,8 +802,7 @@ class MkCreatorCard extends StatelessWidget {
                         creator.subtitle,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: mkFont(
-                            fontSize: 12, color: MkColors.subtle),
+                        style: mkFont(fontSize: 12, color: MkColors.subtle),
                       ),
                       const SizedBox(height: 4),
                       FutureBuilder<int>(
@@ -836,11 +835,11 @@ class MkCreatorCard extends StatelessWidget {
                     customBorder: const StadiumBorder(),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 10),
+                          horizontal: 16, vertical: 9),
                       child: Text(
                         'Visit Store',
-                        style: GoogleFonts.redHatDisplay(
-                          fontSize: 15,
+                        style: mkFont(
+                          fontSize: 16,
                           fontWeight: FontWeight.w600,
                           color: Colors.white,
                         ),
@@ -855,7 +854,7 @@ class MkCreatorCard extends StatelessWidget {
               height: 30,
               padding: const EdgeInsets.symmetric(horizontal: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFFDFE8E9),
+                color: const Color(0xFFF1F5F5),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Row(
@@ -863,8 +862,7 @@ class MkCreatorCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       '${creator.offerings} Offering${creator.offerings == 1 ? '' : 's'}',
-                      style: GoogleFonts.plusJakartaSans(
-                          fontSize: 14, color: MkColors.ink),
+                      style: mkFont(fontSize: 14, color: MkColors.ink),
                     ),
                   ),
                   // Always shown, as in Figma; 0.0 (0) until listings are rated.
@@ -891,8 +889,10 @@ class MkCreatorCard extends StatelessWidget {
   }
 }
 
-// ─────────────────────────── Post your Services ───────────────────────────
+// ─────────────────────────── Creator banner ───────────────────────────
 
+/// Figma People "Your Talent. Your Store. Your Success." banner (replaces the
+/// old blue "Post your Services" card).
 class MkPostServicesBanner extends StatelessWidget {
   final VoidCallback onSeeBenefits;
   const MkPostServicesBanner({super.key, required this.onSeeBenefits});
@@ -900,33 +900,63 @@ class MkPostServicesBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 18),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Container(
         height: 175,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: const Color(0xFF9EC1F0),
+          color: const Color(0xFFDCCBFB),
           borderRadius: BorderRadius.circular(16),
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Stack(
           children: [
-            Text(
-              'Post your Services',
-              style: mkFont(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: MkColors.ink,
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 135,
+              child: Image.asset(
+                'assets/store/marketplace/home/people_talent_banner.webp',
+                fit: BoxFit.fill,
               ),
             ),
-            const SizedBox(height: 4),
-            Text(
-              'Reach new customers and earn from your skills on bSmart.',
-              style: mkFont(fontSize: 12, color: MkColors.body),
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 16, 8, 16),
+                child: Column(
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        'Your Talent. Your Store. Your Success.',
+                        maxLines: 1,
+                        style: mkFont(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w600,
+                          color: MkColors.ink,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: 238,
+                      child: Text(
+                        'Join B-Smart, create your own online store, and turn your passion into a business.',
+                        textAlign: TextAlign.center,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: mkFont(
+                            fontSize: 14,
+                            color: const Color(0xFF272B36),
+                            height: 1.3),
+                      ),
+                    ),
+                    const Spacer(),
+                    MkPillButton(label: 'Join Now', onTap: onSeeBenefits),
+                  ],
+                ),
+              ),
             ),
-            const SizedBox(height: 12),
-            MkPillButton(label: 'See Benefits', onTap: onSeeBenefits),
           ],
         ),
       ),
@@ -1043,7 +1073,8 @@ class MkPeopleHeroBanner extends StatelessWidget {
                       style: mkHeroTitleStyle()),
                   const SizedBox(height: 8),
                   MkFigmaLines(
-                      text: 'Shop curated picks from\ncreators and book experts\nwho inspire you.',
+                      text:
+                          'Shop curated picks from\ncreators and book experts\nwho inspire you.',
                       style: mkHeroBodyStyle()),
                 ],
               ),
