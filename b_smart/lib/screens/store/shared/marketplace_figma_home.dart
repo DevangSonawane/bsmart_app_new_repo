@@ -1008,41 +1008,17 @@ class MkDealsAndOffers extends StatelessWidget {
     this.onBannerTap,
   });
 
+  /// Web grid parity: banners in chunks of 4, each a bento grid.
   List<Widget> _serverBanners() {
     final out = <Widget>[];
-    final small = <MkPromoBanner>[];
-    void flushSmall() {
-      if (small.isEmpty) return;
-      if (out.isNotEmpty) out.add(const SizedBox(height: 16));
-      out.add(Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (var i = 0; i < small.length; i++) ...[
-            if (i > 0) const SizedBox(width: 16),
-            Expanded(
-              child: _ServerDealTile(
-                banner: small[i],
-                onTap: () => onBannerTap?.call(small[i]),
-              ),
-            ),
-          ],
-        ],
+    for (var i = 0; i < banners.length; i += 4) {
+      final end = (i + 4).clamp(0, banners.length);
+      if (out.isNotEmpty) out.add(const SizedBox(height: MkPromoBentoGrid.gap));
+      out.add(MkPromoBentoGrid(
+        banners: banners.sublist(i, end),
+        onTap: (b) => onBannerTap?.call(b),
       ));
-      small.clear();
     }
-
-    for (final b in banners) {
-      if (b.isLarge) {
-        flushSmall();
-        if (out.isNotEmpty) out.add(const SizedBox(height: 16));
-        out.add(
-            _ServerOfferBanner(banner: b, onTap: () => onBannerTap?.call(b)));
-      } else {
-        small.add(b);
-        if (small.length == 3) flushSmall();
-      }
-    }
-    flushSmall();
     return out;
   }
 
@@ -1242,83 +1218,211 @@ class _CreatorOfferBanner extends StatelessWidget {
   }
 }
 
-/// Admin "large" banner: same frame as the Special Creator offers card,
-/// with the banner's own image, colours and copy.
-class _ServerOfferBanner extends StatelessWidget {
-  final MkPromoBanner banner;
-  final VoidCallback onTap;
-  const _ServerOfferBanner({required this.banner, required this.onTap});
+/// One chunk (1–4) of admin promo banners (`GET /api/marketplace-banners`),
+/// web layout parity:
+/// - 4 → bento: tall hero (2fr) | two compact cards stacked (1fr) | tall
+///   side card (1fr), over two rows;
+/// - 3 → hero + the two stacked cards (no side card);
+/// - 2 → two cards side by side, each 2:1;
+/// - 1 → one full-width card, 3:1.
+/// The whole card is the tap target (the CTA pill is only a visual).
+class MkPromoBentoGrid extends StatelessWidget {
+  static const double gap = 10;
+
+  final List<MkPromoBanner> banners;
+  final ValueChanged<MkPromoBanner> onTap;
+  const MkPromoBentoGrid(
+      {super.key, required this.banners, required this.onTap});
+
+  Widget _card(MkPromoBanner b, {bool compact = false}) =>
+      MkPromoBannerCard(banner: b, compact: compact, onTap: () => onTap(b));
 
   @override
   Widget build(BuildContext context) {
-    final fg = banner.dark ? Colors.white : MkColors.ink;
-    final small = GoogleFonts.roboto(fontSize: 14, color: fg);
-    final big = GoogleFonts.podkova(
-        fontSize: 20, fontWeight: FontWeight.w700, color: MkColors.brand);
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 154,
-        decoration: BoxDecoration(
-          color: banner.backgroundColor ??
-              (banner.dark ? const Color(0xFF1E1F24) : Colors.white),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: _raisedShadow,
+    final n = banners.length;
+    if (n == 0) return const SizedBox.shrink();
+    return LayoutBuilder(builder: (context, c) {
+      final w = c.maxWidth;
+      if (n == 1) {
+        return SizedBox(height: w / 3, child: _card(banners[0]));
+      }
+      if (n == 2) {
+        final cw = (w - gap) / 2;
+        return SizedBox(
+          height: cw / 2,
+          child: Row(
+            children: [
+              Expanded(child: _card(banners[0], compact: true)),
+              const SizedBox(width: gap),
+              Expanded(child: _card(banners[1], compact: true)),
+            ],
+          ),
+        );
+      }
+      // Two rows tall; the hero column stays roughly square-ish on phones.
+      final height = (w * 0.62).clamp(220.0, 340.0);
+      final mid = Column(
+        children: [
+          Expanded(child: _card(banners[1], compact: true)),
+          const SizedBox(height: gap),
+          Expanded(child: _card(banners[2], compact: true)),
+        ],
+      );
+      return SizedBox(
+        height: height,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(flex: 2, child: _card(banners[0])),
+            const SizedBox(width: gap),
+            Expanded(flex: n == 4 ? 1 : 2, child: mid),
+            if (n == 4) ...[
+              const SizedBox(width: gap),
+              Expanded(child: _card(banners[3])),
+            ],
+          ],
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+      );
+    });
+  }
+}
+
+/// A promo banner card: background photo (cover) with a `theme` scrim, or
+/// a flat `backgroundColor` card; title + highlight (+ description unless
+/// [compact]) top-left; CTA pill with an arrow bottom-left.
+class MkPromoBannerCard extends StatelessWidget {
+  final MkPromoBanner banner;
+  final bool compact;
+  final VoidCallback onTap;
+  const MkPromoBannerCard({
+    super.key,
+    required this.banner,
+    required this.onTap,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = banner.dark;
+    final fg = dark ? Colors.white : MkColors.ink;
+    final hasImage = banner.imageUrl.isNotEmpty;
+    // Flat card colour, and the tint behind a photo that fails to load.
+    final base = banner.backgroundColor ??
+        (dark ? const Color(0xFF1E1F24) : const Color(0xFFF4F1FF));
+    return LayoutBuilder(builder: (context, c) {
+      // Narrow (the side column on phones) or short (a 3:1 single card)
+      // slots get the compact type scale; only [compact] drops the
+      // description.
+      final dense = compact || c.maxWidth < 150 || c.maxHeight < 150;
+      return _build(fg, hasImage, base, dense);
+    });
+  }
+
+  Widget _build(Color fg, bool hasImage, Color base, bool dense) {
+    final dark = banner.dark;
+    final pad = dense ? 8.0 : 14.0;
+    return Semantics(
+      button: true,
+      label: [banner.title, banner.highlight, banner.ctaLabel]
+          .where((t) => t.isNotEmpty)
+          .join(', '),
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: base,
+            borderRadius: BorderRadius.circular(compact ? 12 : 16),
+            boxShadow: _raisedShadow,
+          ),
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if (banner.imageUrl.isNotEmpty)
+              if (hasImage) ...[
                 SafeNetworkImage(
                   url: banner.imageUrl,
                   fit: BoxFit.cover,
+                  errorWidget: const SizedBox.shrink(),
+                  placeholder: const SizedBox.shrink(),
                   debugLabel: 'mk-promo-banner',
                 ),
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.centerRight,
-                    end: Alignment.centerLeft,
-                    colors: banner.dark
-                        ? const [Color(0x00000000), Color(0xB3000000)]
-                        : const [Color(0x00FFFFFF), Color(0xB2FFFFFF)],
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: dark
+                          ? const [Color(0xB3000000), Color(0x33000000)]
+                          : const [Color(0xCCFFFFFF), Color(0x33FFFFFF)],
+                    ),
                   ),
                 ),
-              ),
-              Positioned(
-                left: 24,
-                top: 0,
-                bottom: 0,
-                right: 120,
+              ],
+              Padding(
+                padding: EdgeInsets.all(pad),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (banner.title.isNotEmpty)
-                      Text(banner.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: small),
-                    if (banner.highlight.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(banner.highlight,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: big),
-                    ],
-                    if (banner.description.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(banner.description,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: small),
-                    ],
-                    if (banner.ctaText.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      MkPillButton(label: banner.ctaText, onTap: onTap),
-                    ],
+                    // Copy takes what's left above the pill and clips
+                    // rather than overflowing in a tight slot.
+                    Expanded(
+                      child: SingleChildScrollView(
+                        physics: const NeverScrollableScrollPhysics(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (banner.title.isNotEmpty)
+                              Text(
+                                banner.title,
+                                maxLines: dense ? 1 : 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: mkFont(
+                                    fontSize: dense ? 10 : 13,
+                                    color: fg.withValues(alpha: 0.9)),
+                              ),
+                            if (banner.highlight.isNotEmpty) ...[
+                              SizedBox(height: dense ? 1 : 3),
+                              Text(
+                                banner.highlight,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: mkFont(
+                                  fontSize: dense ? 14 : 22,
+                                  fontWeight: FontWeight.w700,
+                                  color: fg,
+                                  height: 1.15,
+                                ),
+                              ),
+                            ],
+                            if (!compact && banner.description.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                banner.description,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: mkFont(
+                                    fontSize: dense ? 10 : 13,
+                                    color: fg.withValues(alpha: 0.85)),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: dense ? 4 : 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: _PromoCtaPill(
+                          label: banner.ctaLabel,
+                          dark: dark,
+                          compact: dense,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -1330,202 +1434,355 @@ class _ServerOfferBanner extends StatelessWidget {
   }
 }
 
-/// Admin "small" banner: deal-tile frame (caption, highlight, image).
-class _ServerDealTile extends StatelessWidget {
-  final MkPromoBanner banner;
-  final VoidCallback onTap;
-  const _ServerDealTile({required this.banner, required this.onTap});
+class _PromoCtaPill extends StatelessWidget {
+  final String label;
+  final bool dark;
+  final bool compact;
+  const _PromoCtaPill(
+      {required this.label, required this.dark, required this.compact});
 
   @override
   Widget build(BuildContext context) {
-    final fg = banner.dark ? Colors.white : MkColors.ink;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 147,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: banner.backgroundColor ??
-              (banner.dark ? const Color(0xFF1E1F24) : Colors.white),
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: _raisedShadow,
-        ),
-        padding: const EdgeInsets.all(8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (banner.title.isNotEmpty)
-              Text(banner.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.roboto(fontSize: 10, color: fg)),
-            const SizedBox(height: 5),
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    banner.highlight.isNotEmpty
-                        ? banner.highlight
-                        : banner.ctaText,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: GoogleFonts.sourceSans3(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: MkColors.brand,
-                      height: 1,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 4),
-                const _ArrowDot(color: MkColors.brand),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: banner.imageUrl.isEmpty
-                  ? Text(banner.description,
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.roboto(fontSize: 10, color: fg))
-                  : Center(
-                      child: SafeNetworkImage(
-                        url: banner.imageUrl,
-                        fit: BoxFit.contain,
-                        debugLabel: 'mk-promo-tile',
-                      ),
-                    ),
-            ),
-          ],
-        ),
+    final bg = dark ? Colors.white : MkColors.ink;
+    final fg = dark ? MkColors.ink : Colors.white;
+    return Container(
+      padding: EdgeInsets.symmetric(
+          horizontal: compact ? 8 : 12, vertical: compact ? 4 : 7),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label,
+              maxLines: 1,
+              style: mkFont(
+                  fontSize: compact ? 10 : 13,
+                  fontWeight: FontWeight.w600,
+                  color: fg)),
+          SizedBox(width: compact ? 3 : 5),
+          Icon(LucideIcons.arrowRight, size: compact ? 11 : 14, color: fg),
+        ],
       ),
     );
   }
 }
 
-/// Top hero carousel from `GET /api/marketplace-hero-slides` (title,
-/// description, image; no link), in the ALL banner's 213pt slot.
+/// Top hero carousel (`GET /api/marketplace-hero-slides`): full-bleed,
+/// decorative only (no tap / no link). Photo covers the slide under a
+/// left-to-right dark scrim; the brand gradient shows where there's no
+/// photo. Auto-plays (5.5s, 700ms crossfade) only with 2+ slides, which is
+/// also the only case with dots and prev/next arrows.
 class MkHeroSlides extends StatefulWidget {
+  /// Pass `MkPromotions.heroSlidesOrFallback` so this is never empty.
   final List<MkHeroSlide> slides;
-  final VoidCallback onExplore;
-  const MkHeroSlides(
-      {super.key, required this.slides, required this.onExplore});
+
+  /// Live listing counts (not from the slide); a pill shows only when > 0.
+  final int productsCount;
+  final int servicesCount;
+  final int creatorsCount;
+
+  const MkHeroSlides({
+    super.key,
+    required this.slides,
+    this.productsCount = 0,
+    this.servicesCount = 0,
+    this.creatorsCount = 0,
+  });
+
+  static const autoplayEvery = Duration(milliseconds: 5500);
+  static const fade = Duration(milliseconds: 700);
+
+  /// ~340pt on phones, ~300pt on wider screens.
+  static double heightFor(double width) => width < 600 ? 340 : 300;
 
   @override
   State<MkHeroSlides> createState() => _MkHeroSlidesState();
 }
 
 class _MkHeroSlidesState extends State<MkHeroSlides> {
-  final _controller = PageController();
   Timer? _timer;
   int _page = 0;
+
+  List<MkHeroSlide> get _slides =>
+      widget.slides.isEmpty ? const [MkHeroSlide.fallback] : widget.slides;
 
   @override
   void initState() {
     super.initState();
-    if (widget.slides.length > 1) {
-      _timer = Timer.periodic(const Duration(seconds: 5), (_) {
-        if (!mounted || !_controller.hasClients) return;
-        final next = (_page + 1) % widget.slides.length;
-        _controller.animateToPage(next,
-            duration: const Duration(milliseconds: 400), curve: Curves.easeOut);
-      });
+    _restartTimer();
+  }
+
+  @override
+  void didUpdateWidget(covariant MkHeroSlides old) {
+    super.didUpdateWidget(old);
+    if (old.slides.length != widget.slides.length) {
+      if (_page >= _slides.length) _page = 0;
+      _restartTimer();
     }
+  }
+
+  void _restartTimer() {
+    _timer?.cancel();
+    _timer = null;
+    if (_slides.length < 2) return;
+    _timer = Timer.periodic(MkHeroSlides.autoplayEvery, (_) {
+      if (mounted) setState(() => _page = (_page + 1) % _slides.length);
+    });
+  }
+
+  void _go(int delta) {
+    final n = _slides.length;
+    if (n < 2) return;
+    setState(() => _page = (_page + delta + n) % n);
+    _restartTimer(); // a manual move gets a full 5.5s before the next one
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final slides = widget.slides;
-    return SizedBox(
-      height: MkIllustratedBanner.height,
-      child: Stack(
-        children: [
-          PageView.builder(
-            controller: _controller,
-            itemCount: slides.length,
-            onPageChanged: (i) => setState(() => _page = i),
-            itemBuilder: (context, i) {
-              final slide = slides[i];
-              return LayoutBuilder(builder: (context, c) {
-                final k = (c.maxWidth / 402).clamp(0.8, 1.2);
-                return Stack(
-                  children: [
-                    if (slide.imageUrl.isNotEmpty)
-                      Positioned(
-                        right: 16 * k,
-                        bottom: 16,
-                        top: 16,
-                        width: 180 * k,
-                        child: SafeNetworkImage(
-                          url: slide.imageUrl,
-                          fit: BoxFit.contain,
-                          debugLabel: 'mk-hero-slide',
-                        ),
-                      ),
-                    Positioned(
-                      left: 16,
-                      top: 30,
-                      width: (slide.imageUrl.isEmpty ? 360 : 200) * k,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(slide.title,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              style: mkHeroTitleStyle()),
-                          if (slide.description.isNotEmpty) ...[
-                            const SizedBox(height: 8),
-                            Text(slide.description,
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
-                                style: mkHeroBodyStyle()),
-                          ],
-                          const SizedBox(height: 8),
-                          MkPillButton(
-                              label: 'Explore', onTap: widget.onExplore),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              });
-            },
-          ),
-          if (slides.length > 1)
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 8,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < slides.length; i++)
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      width: i == _page ? 16 : 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: i == _page
-                            ? MkColors.brand
-                            : const Color(0x33000000),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
-                ],
+    final slides = _slides;
+    final multi = slides.length > 1;
+    final slide = slides[_page.clamp(0, slides.length - 1)];
+    return LayoutBuilder(builder: (context, c) {
+      final height = MkHeroSlides.heightFor(c.maxWidth);
+      return SizedBox(
+        height: height,
+        width: double.infinity,
+        child: GestureDetector(
+          // Swipe is the Flutter-idiomatic stand-in for the web's arrows;
+          // there is still no tap action on the slide.
+          onHorizontalDragEnd: multi
+              ? (d) {
+                  final v = d.primaryVelocity ?? 0;
+                  if (v.abs() > 150) _go(v < 0 ? 1 : -1);
+                }
+              : null,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              AnimatedSwitcher(
+                duration: MkHeroSlides.fade,
+                layoutBuilder: (current, previous) => Stack(
+                  fit: StackFit.expand,
+                  children: [...previous, if (current != null) current],
+                ),
+                child: _HeroSlideView(
+                  key: ValueKey(_page),
+                  slide: slide,
+                  productsCount: widget.productsCount,
+                  servicesCount: widget.servicesCount,
+                  creatorsCount: widget.creatorsCount,
+                  bottomInset: multi ? 34 : 22,
+                  sideInset: multi ? 46 : 20,
+                ),
               ),
+              if (multi) ...[
+                Positioned(
+                  left: 6,
+                  top: 0,
+                  bottom: 0,
+                  child: Center(
+                    child: _HeroArrow(
+                        icon: LucideIcons.chevronLeft, onTap: () => _go(-1)),
+                  ),
+                ),
+                Positioned(
+                  right: 6,
+                  top: 0,
+                  bottom: 0,
+                  child: Center(
+                    child: _HeroArrow(
+                        icon: LucideIcons.chevronRight, onTap: () => _go(1)),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 12,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (var i = 0; i < slides.length; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 250),
+                          margin: const EdgeInsets.symmetric(horizontal: 3),
+                          width: i == _page ? 18 : 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: i == _page
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.45),
+                            borderRadius: BorderRadius.circular(3),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    });
+  }
+}
+
+/// Purple → pink → orange; visible only where a slide has no photo.
+const _heroBrandGradient = LinearGradient(
+  begin: Alignment.topLeft,
+  end: Alignment.bottomRight,
+  colors: [Color(0xFF7B2FF7), Color(0xFFFA3F5E), Color(0xFFFF8A3D)],
+);
+
+class _HeroSlideView extends StatelessWidget {
+  final MkHeroSlide slide;
+  final int productsCount;
+  final int servicesCount;
+  final int creatorsCount;
+  final double bottomInset;
+  final double sideInset;
+
+  const _HeroSlideView({
+    super.key,
+    required this.slide,
+    required this.productsCount,
+    required this.servicesCount,
+    required this.creatorsCount,
+    required this.bottomInset,
+    required this.sideInset,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pills = <String>[
+      if (productsCount > 0) '$productsCount+ Products',
+      if (servicesCount > 0) '$servicesCount+ Services',
+      if (creatorsCount > 0) 'Verified Creators',
+    ];
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const DecoratedBox(
+            decoration: BoxDecoration(gradient: _heroBrandGradient)),
+        if (slide.imageUrl.isNotEmpty)
+          SafeNetworkImage(
+            url: slide.imageUrl,
+            fit: BoxFit.cover,
+            // A failed photo falls back to the brand gradient underneath.
+            errorWidget: const SizedBox.shrink(),
+            placeholder: const SizedBox.shrink(),
+            debugLabel: 'mk-hero-slide',
+          ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+              colors: [Color(0xCC000000), Color(0x66000000), Color(0x0D000000)],
+              stops: [0, 0.55, 1],
             ),
-        ],
-      ),
+          ),
+        ),
+        Positioned(
+          left: sideInset,
+          right: sideInset,
+          bottom: bottomInset,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                slide.title,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: mkFont(
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                  height: 1.2,
+                ),
+              ),
+              if (slide.description.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  slide.description,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: mkFont(
+                    fontSize: 14,
+                    color: Colors.white.withValues(alpha: 0.85),
+                    height: 1.45,
+                  ),
+                ),
+              ],
+              if (pills.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [for (final p in pills) _HeroStatPill(p)],
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
+}
+
+class _HeroStatPill extends StatelessWidget {
+  final String label;
+  const _HeroStatPill(this.label);
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+        ),
+        child: Text(label,
+            style: mkFont(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.white)),
+      );
+}
+
+class _HeroArrow extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback onTap;
+  const _HeroArrow({required this.icon, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Container(
+          width: 32,
+          height: 32,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.9),
+            shape: BoxShape.circle,
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x33000000),
+                  blurRadius: 6,
+                  offset: Offset(0, 2)),
+            ],
+          ),
+          child: Icon(icon, size: 18, color: MkColors.ink),
+        ),
+      );
 }
 
 class _ArrowDot extends StatelessWidget {

@@ -21,8 +21,9 @@ import 'shared/marketplace_font.dart';
 /// `GET /api/influencer-products` and `GET /api/influencer-services`;
 /// filters and sorting apply to those results on the device.
 ///
-/// Route arguments: a query string, or `{q, category, tags}` where `tags`
-/// is comma-separated tag names (banner links `/market/tag/:name`).
+/// Route arguments: a query string, or `{q, category, tags, tag}` where
+/// `tags` is comma-separated tag names and `tag` opens the dedicated Tag
+/// results screen for one tag (banner links `/market/tag/:name`).
 class StoreSearchScreen extends StatefulWidget {
   const StoreSearchScreen({super.key});
 
@@ -78,6 +79,9 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
   Future<List<StoreMockCatalogItem>>? _results;
   String _activeQuery = '';
   String? _routeCategory;
+
+  /// Set when opened as the Tag screen (`/market/tag/:name`).
+  String? _landingTag;
   _Filters _filters = _Filters();
   List<String> _recent = const [];
 
@@ -108,10 +112,15 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
     } else if (initial is Map) {
       final query = initial['q']?.toString() ?? '';
       final category = initial['category']?.toString() ?? '';
-      final tags = (initial['tags']?.toString() ?? '')
-          .split(',')
-          .map((t) => t.trim())
-          .where((t) => t.isNotEmpty);
+      final landingTag = initial['tag']?.toString().trim() ?? '';
+      if (landingTag.isNotEmpty) _landingTag = landingTag;
+      final tags = [
+        if (landingTag.isNotEmpty) landingTag,
+        ...(initial['tags']?.toString() ?? '')
+            .split(',')
+            .map((t) => t.trim())
+            .where((t) => t.isNotEmpty),
+      ];
       _controller.text = query;
       if (category.trim().isNotEmpty) _routeCategory = category.trim();
       _filters.tags = {...tags};
@@ -168,6 +177,13 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
       await prefs.remove(_recentKey);
     } catch (_) {}
   }
+
+  /// Still showing exactly the tag this Tag screen was opened for.
+  bool get _isTagLanding =>
+      _landingTag != null &&
+      _controller.text.trim().isEmpty &&
+      _filters.tags.length == 1 &&
+      _filters.tags.first == _landingTag;
 
   void _scheduleSearch() {
     _debounce?.cancel();
@@ -237,10 +253,7 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
           (double.tryParse(i.rating) ?? 0) < f.minRating!) {
         return false;
       }
-      if (f.tags.isNotEmpty) {
-        final own = mkTagsOf(i.raw).map((t) => t.toLowerCase()).toSet();
-        if (!f.tags.any((t) => own.contains(t.toLowerCase()))) return false;
-      }
+      if (!mkMatchesTagFilter(mkTagsOf(i.raw), f.tags)) return false;
       if (f.inStockOnly && i.type == StoreMockItemType.product) {
         final stock = StoreMockState.instance.stockQuantityFor(i);
         if (stock != null && stock <= 0) return false;
@@ -306,9 +319,12 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
         children: [
           if (_results != null && !_editing)
             _ResultsTitleHeader(
-              title: _activeQuery.isNotEmpty
-                  ? _activeQuery
-                  : (_routeCategory ?? _filters.category ?? 'Results'),
+              breadcrumb: _isTagLanding ? 'Marketplace  ›  Tag' : null,
+              title: _isTagLanding
+                  ? _landingTag!
+                  : _activeQuery.isNotEmpty
+                      ? _activeQuery
+                      : (_routeCategory ?? _filters.category ?? 'Results'),
               summary: _summary,
               onSearch: () {
                 setState(() => _editing = true);
@@ -713,23 +729,28 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                       onTap: () => _openFilters(categories, group: 2),
                     ),
                   const SizedBox(width: 10),
-                  _FilterPill(
-                    label: _filters.tags.isEmpty
-                        ? 'Tags'
-                        : (_filters.tags.length == 1
-                            ? _filters.tags.first
-                            : '${_filters.tags.length} tags'),
-                    dropdown: _filters.tags.isEmpty,
-                    active: _filters.tags.isNotEmpty,
-                    onClear: _filters.tags.isEmpty
-                        ? null
-                        : () {
-                            setState(() => _filters.tags = {});
-                            _search();
-                          },
-                    onTap: () => _openFilters(categories, group: 5),
-                  ),
-                  const SizedBox(width: 10),
+                  // Each selected tag is its own removable chip.
+                  if (_filters.tags.isEmpty) ...[
+                    _FilterPill(
+                      label: 'Tags',
+                      dropdown: true,
+                      onTap: () => _openFilters(categories, group: 5),
+                    ),
+                    const SizedBox(width: 10),
+                  ] else
+                    for (final t in _filters.tags.toList()) ...[
+                      _FilterPill(
+                        label: t,
+                        active: true,
+                        onClear: () {
+                          setState(() =>
+                              _filters.tags = {..._filters.tags}..remove(t));
+                          _search();
+                        },
+                        onTap: () => _openFilters(categories, group: 5),
+                      ),
+                      const SizedBox(width: 10),
+                    ],
                   _FilterPill(
                     label: _filters.minRating == null
                         ? 'Rating'
@@ -738,6 +759,18 @@ class _StoreSearchScreenState extends State<StoreSearchScreen> {
                     active: _filters.minRating != null,
                     onTap: () => _openFilters(categories, group: 3),
                   ),
+                  // One tap resets tags and every other filter.
+                  if (_filters.count > 0) ...[
+                    const SizedBox(width: 10),
+                    _FilterPill(
+                      label: 'Clear',
+                      onTap: () {
+                        final hadTags = _filters.tags.isNotEmpty;
+                        setState(() => _filters = _Filters());
+                        if (hadTags) _search();
+                      },
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -905,9 +938,14 @@ class _CategoryTabs extends StatelessWidget {
 class _ResultsTitleHeader extends StatelessWidget {
   final String title;
   final String summary;
+  final String? breadcrumb;
   final VoidCallback onSearch;
-  const _ResultsTitleHeader(
-      {required this.title, required this.summary, required this.onSearch});
+  const _ResultsTitleHeader({
+    required this.title,
+    required this.summary,
+    required this.onSearch,
+    this.breadcrumb,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -939,6 +977,11 @@ class _ResultsTitleHeader extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (breadcrumb != null)
+                  Text(breadcrumb!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: mkSegoe(11, color: const Color(0xFF555964))),
                 Text(title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -1234,19 +1277,73 @@ class _FiltersPageState extends State<_FiltersPage> {
         _ => _f.tags.length,
       };
 
-  /// Active admin tags, products then services, deduped by name.
-  List<String> get _tagOptions {
-    final out = <String>[];
-    for (final t in [
-      ...MkTags.instance.of('product'),
-      ...MkTags.instance.of('service'),
-      ..._f.tags.map((n) => MkTag(id: '', name: n, type: '')),
-    ]) {
-      if (!out.any((e) => e.toLowerCase() == t.name.toLowerCase())) {
-        out.add(t.name);
-      }
+  static const _tagsGroup = 5;
+
+  void _toggleTag(String name) => setState(() {
+        if (!_f.tags.remove(name)) _f.tags.add(name);
+      });
+
+  /// Spec: "Product Tags" and "Service Tags" as two separate groups (the
+  /// same name can exist in both), empty groups hidden, toggle pills.
+  /// Selection is by tag *name*, which is what listings carry.
+  Widget _tagGroups() {
+    final q = _optionQuery.toLowerCase();
+    List<String> names(String type) => [
+          for (final t in MkTags.instance.of(type))
+            if (q.isEmpty || t.name.toLowerCase().contains(q)) t.name,
+        ];
+    final product = names('product');
+    final service = names('service');
+    final known = {...product, ...service}.map((n) => n.toLowerCase());
+    // Pre-selected names no longer in either list (e.g. from an old banner
+    // link) stay visible so they can be deselected.
+    final other = [
+      for (final n in _f.tags)
+        if (!known.contains(n.toLowerCase()) &&
+            (q.isEmpty || n.toLowerCase().contains(q)))
+          n,
+    ];
+    final groups = [
+      ('Product Tags', product),
+      ('Service Tags', service),
+      ('Selected', other),
+    ].where((g) => g.$2.isNotEmpty).toList();
+    if (groups.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text('No tags yet.',
+            style: mkFont(fontSize: 14, color: MkDetail.grey)),
+      );
     }
-    return out;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 12, 8, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final g in groups) ...[
+            Text(g.$1,
+                style: mkFont(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: MkColors.ink)),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final n in g.$2)
+                  MkTagTogglePill(
+                    label: n,
+                    selected: _f.tags.contains(n),
+                    onTap: () => _toggleTag(n),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 20),
+          ],
+        ],
+      ),
+    );
   }
 
   List<(String, bool, VoidCallback)> _options() {
@@ -1300,16 +1397,7 @@ class _FiltersPageState extends State<_FiltersPage> {
           ),
         ];
       default:
-        return [
-          for (final t in _tagOptions)
-            (
-              t,
-              _f.tags.contains(t),
-              () => setState(() {
-                    if (!_f.tags.remove(t)) _f.tags.add(t);
-                  })
-            ),
-        ];
+        return const []; // tags render as grouped pills (_tagGroups)
     }
   }
 
@@ -1404,7 +1492,9 @@ class _FiltersPageState extends State<_FiltersPage> {
                   child: ListView(
                     padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                     children: [
-                      if (options.isEmpty)
+                      if (_group == _tagsGroup)
+                        _tagGroups()
+                      else if (options.isEmpty)
                         Padding(
                           padding: const EdgeInsets.all(16),
                           child: Text('Nothing to choose here yet.',

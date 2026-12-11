@@ -132,6 +132,61 @@ class MkTagBadge extends StatelessWidget {
   }
 }
 
+/// Spec tag filter chip: tap toggles; selected = filled brand pink
+/// (`#fa3f5e`) with white text, unselected = outlined with grey text.
+class MkTagTogglePill extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  const MkTagTogglePill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  static const pink = Color(0xFFFA3F5E);
+  static const grey = Color(0xFF6B6F7A);
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected ? pink : Colors.white,
+            borderRadius: BorderRadius.circular(999),
+            border:
+                Border.all(color: selected ? pink : const Color(0xFFD5D7DD)),
+          ),
+          child: Text(
+            label,
+            style: mkFont(
+              fontSize: 13,
+              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+              color: selected ? Colors.white : grey,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Spec tag filter: OR across the selected names (a listing matches if it
+/// carries any of them); no selection = no tag filter.
+bool mkMatchesTagFilter(List<String> listingTags, Iterable<String> selected) {
+  if (selected.isEmpty) return true;
+  final own = listingTags.map((t) => t.toLowerCase()).toSet();
+  return selected.any((t) => own.contains(t.toLowerCase()));
+}
+
 // ─────────────────────────── banners ───────────────────────────
 
 class MkPromoBanner {
@@ -144,6 +199,7 @@ class MkPromoBanner {
   final Color? backgroundColor;
   final bool dark;
   final String size; // large | small (free-form)
+  final int order;
 
   const MkPromoBanner({
     required this.title,
@@ -155,9 +211,13 @@ class MkPromoBanner {
     required this.backgroundColor,
     required this.dark,
     required this.size,
+    this.order = 0,
   });
 
-  bool get isLarge => size.toLowerCase() != 'small';
+  bool get isLarge => size.toLowerCase() == 'large';
+
+  /// Button label; the spec defaults an empty one to "Explore Deals".
+  String get ctaLabel => ctaText.isEmpty ? 'Explore Deals' : ctaText;
 
   factory MkPromoBanner.fromJson(Map<String, dynamic> m) => MkPromoBanner(
         title: '${m['title'] ?? ''}'.trim(),
@@ -168,9 +228,16 @@ class MkPromoBanner {
         imageUrl: mkFileUrlOf(m['image']),
         backgroundColor: mkParseHexColor('${m['backgroundColor'] ?? ''}'),
         dark: '${m['theme'] ?? ''}'.toLowerCase() == 'dark',
-        size: '${m['size'] ?? 'large'}'.trim(),
+        size: '${m['size'] ?? 'small'}'.trim(),
+        order: mkOrderOf(m['order']),
       );
 }
+
+int mkOrderOf(dynamic v) =>
+    v is num ? v.toInt() : int.tryParse('${v ?? ''}') ?? 0;
+
+/// The server only returns active items; this guards a stray `false`.
+bool mkIsActive(Map<String, dynamic> m) => m['isActive'] != false;
 
 /// Big top hero carousel slide (`GET /api/marketplace-hero-slides`):
 /// title / description / image, no link.
@@ -178,13 +245,25 @@ class MkHeroSlide {
   final String title;
   final String description;
   final String imageUrl;
-  const MkHeroSlide(this.title, this.description, this.imageUrl);
+  final int order;
+  const MkHeroSlide(this.title, this.description, this.imageUrl,
+      {this.order = 0});
 
   factory MkHeroSlide.fromJson(Map<String, dynamic> m) => MkHeroSlide(
         '${m['title'] ?? ''}'.trim(),
         '${m['description'] ?? ''}'.trim(),
         mkFileUrlOf(m['image']),
+        order: mkOrderOf(m['order']),
       );
+
+  /// Shown when the admin hasn't configured any slides (web parity), so
+  /// the top of the home is never blank.
+  static const fallback = MkHeroSlide(
+    'Discover products & services from creators',
+    'Exclusive digital drops, masterclasses, physical merchandise, and '
+        '1-on-1 consultations directly from top creators.',
+    '',
+  );
 }
 
 String mkFileUrlOf(dynamic image) {
@@ -214,6 +293,10 @@ class MkPromotions {
   static List<MkPromoBanner> get banners => _banners ?? const [];
   static List<MkHeroSlide> get heroSlides => _slides ?? const [];
 
+  /// Slides to render: the admin's, or the single fallback slide.
+  static List<MkHeroSlide> get heroSlidesOrFallback =>
+      heroSlides.isEmpty ? const [MkHeroSlide.fallback] : heroSlides;
+
   /// Loads both lists; failures leave them empty (the home keeps its
   /// built-in sections).
   static Future<void> load({bool force = false}) async {
@@ -223,17 +306,21 @@ class MkPromotions {
       api.marketplaceBanners().catchError((_) => <Map<String, dynamic>>[]),
       api.marketplaceHeroSlides().catchError((_) => <Map<String, dynamic>>[]),
     ]);
-    _banners = results[0]
+    _banners = (results[0]
+        .where(mkIsActive)
         .map(MkPromoBanner.fromJson)
         .where((b) =>
             b.title.isNotEmpty ||
             b.highlight.isNotEmpty ||
             b.imageUrl.isNotEmpty)
-        .toList(growable: false);
-    _slides = results[1]
+        .toList()
+      ..sort((a, b) => a.order.compareTo(b.order)));
+    _slides = (results[1]
+        .where(mkIsActive)
         .map(MkHeroSlide.fromJson)
         .where((s) => s.title.isNotEmpty || s.imageUrl.isNotEmpty)
-        .toList(growable: false);
+        .toList()
+      ..sort((a, b) => a.order.compareTo(b.order)));
     _at = DateTime.now();
   }
 }
@@ -316,9 +403,11 @@ Future<void> mkOpenMarketLink(
   final messenger = ScaffoldMessenger.maybeOf(context);
   switch (link) {
     case MkCategoryLink(:final category):
+      // The Category results screen.
       nav.pushNamed('/store/search', arguments: {'category': category});
     case MkTagLink(:final tag):
-      nav.pushNamed('/store/search', arguments: {'tags': tag});
+      // The dedicated Tag screen (title + breadcrumb).
+      nav.pushNamed('/store/search', arguments: {'tag': tag});
     case MkTagsLink(:final tags):
       if (onTagsInPlace != null) {
         onTagsInPlace(tags);

@@ -363,9 +363,8 @@ class _VisitorMarketplaceHomePageState
           items.where((item) => item.category.trim().toLowerCase() == category);
     }
     if (_homeTags.isNotEmpty) {
-      final wanted = _homeTags.map((t) => t.toLowerCase()).toSet();
-      items = items.where((item) =>
-          mkTagsOf(item.raw).any((t) => wanted.contains(t.toLowerCase())));
+      items = items
+          .where((item) => mkMatchesTagFilter(mkTagsOf(item.raw), _homeTags));
     }
     switch (_listingTab) {
       case MkListingTab.newlyArrived:
@@ -503,7 +502,7 @@ class _VisitorMarketplaceHomePageState
     final catalogCategories = _headerCategories();
     // The Products and Services frames leave the hero empty under the search
     // bar (same height as the other tabs' banners).
-    final Widget? heroBanner = switch (_homeTab) {
+    final Widget heroBanner = switch (_homeTab) {
       MkHomeTab.products => MkIllustratedBanner(
           title: 'Discover Your\nNext Favourite',
           body:
@@ -534,12 +533,18 @@ class _VisitorMarketplaceHomePageState
               .take(3)
               .toList(),
         ),
-      MkHomeTab.all => MkPromotions.heroSlides.isEmpty
-          ? null
-          : MkHeroSlides(
-              slides: MkPromotions.heroSlides,
-              onExplore: () => _selectHomeTab(MkHomeTab.products),
-            ),
+      // Admin hero slides (or the one fallback slide, so this is never
+      // blank). Stat pills use the live listing counts.
+      MkHomeTab.all => Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: MkHeroSlides(
+            slides: MkPromotions.heroSlidesOrFallback,
+            productsCount: store.products.length,
+            servicesCount: store.services.length,
+            creatorsCount:
+                mkCreatorsFromCatalog(store.products, store.services).length,
+          ),
+        ),
     };
     final listing = _figmaListing();
     final emptyBody = switch (_listingTab) {
